@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Gazzano Fonetech | Loja Oficial & Distribuição</title>
+  
+  <meta name="description" content="Gazzano Fonetech - Tecnologia de alta performance e eletrônicos direto da distribuição. Caixa de Som Bluetooth Inova, Power Bank 20.000mAh e Mouse Óptico Invas. WhatsApp: (16) 99446-3387.">
+  <meta name="theme-color" content="#0a0d14">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="shortcut icon" href="favicon.ico">
+
+  <!-- OpenGraph Meta Tags -->
+  <meta property="og:title" content="Gazzano Fonetech | Loja Oficial">
+  <meta property="og:description" content="Caixa de Som Inova MD-13345D, Power Bank 20.000mAh e Mouse Invas por apenas R$ 6,10. WhatsApp: (16) 99446-3387.">
+  <meta property="og:image" content="assets/images/logo-gazzano-fonetech.png">
+  <meta property="og:type" content="website">
+
+  <!-- Google Fonts: Plus Jakarta Sans & Outfit (Zero esticamento, proporções compactas) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <!-- ==========================================================================
+       PAINEL DE GESTÃO DO DONO (MODO LOJISTA ATIVO)
+       ========================================================================== -->
+  <aside id="adminTopBar" class="admin-top-bar" aria-label="Barra do Lojista">
+    <div class="admin-bar-title">
+      <span class="badge-crown"><i class="fa-solid fa-crown"></i> DONO DO SITE</span>
+      <span>Painel Administrativo Gazzano</span>
+    </div>
+    <div class="admin-bar-actions">
+      <button class="btn-admin-nav btn-publish-ad" onclick="window.app.openCreateProductModal()">
+        <i class="fa-solid fa-plus-circle"></i> Publicar Novo Anúncio
+      </button>
+      <button class="btn-admin-nav" onclick="window.app.exportProductsFile()" title="Baixar arquivo products.js atualizado">
+        <i class="fa-solid fa-file-code"></i> Exportar products.js
+      </button>
+      <button class="btn-admin-nav" onclick="window.app.resetToDefaultCatalog()" title="Restaurar catálogo original de fábrica">
+        <i class="fa-solid fa-rotate-left"></i> Restaurar Catálogo
+      </button>
+      <button class="btn-admin-nav btn-logout-admin" onclick="window.app.logoutAdmin()" title="Sair do modo edição">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair do Painel
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==========================================================================
+       TOP ANNOUNCEMENT TICKER
+       ========================================================================== -->
+  <div class="top-ticker">
+    <div class="container ticker-content">
+      <div class="ticker-items">
+        <span class="ticker-item">
+          <i class="fa-solid fa-bolt"></i> <strong>10% OFF NO PIX</strong> em todos os pedidos
+        </span>
+        <span class="ticker-item">
+          <i class="fa-solid fa-truck-fast"></i> <strong>Envio Expresso</strong> para todo o Brasil
+        </span>
+        <span class="ticker-item">
+          <i class="fa-solid fa-shield-halved"></i> Garantia Gazzano de <strong>90 Dias</strong>
+        </span>
+      </div>
+
+      <a href="https://wa.me/5516994463387" target="_blank" rel="noopener" class="ticker-contact">
+        <i class="fa-brands fa-whatsapp"></i> Zap Oficial: (16) 99446-3387
+      </a>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       SITE HEADER (DESKTOP & MOBILE)
+       ========================================================================== -->
+  <header class="site-header">
+    <div class="container">
+      <div class="header-main">
+        <!-- Logo & Brand -->
+        <a href="#inicio" class="brand-wrapper">
+          <img src="assets/images/logo-gazzano-fonetech.png" alt="Gazzano Fonetech Logo" class="brand-logo-img">
+          <div class="brand-text-col">
+            <span class="brand-title">GAZZANO <span>FONETECH</span></span>
+            <span class="brand-tagline">Tecnologia & Acessórios</span>
+          </div>
+        </a>
+
+        <!-- Desktop Search -->
+        <div class="header-search">
+          <div class="search-input-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="searchInput" class="search-input" placeholder="Buscar caixa de som, power bank, mouse...">
+          </div>
+          <div id="searchDropdown" class="search-dropdown"></div>
+        </div>
+
+        <!-- Header Actions -->
+        <div class="header-actions">
+          <!-- Retail / Wholesale Switcher (Desktop) -->
+          <div class="mode-pill-toggle" title="Alterne entre Varejo e Atacado">
+            <div id="modeVarejo" class="mode-pill-option active">Varejo</div>
+            <div id="modeAtacado" class="mode-pill-option">Atacado</div>
+          </div>
+
+          <!-- Admin / Dono Access Button -->
+          <button id="btnAdminAccess" class="btn-admin-access" onclick="window.app.toggleAdminMode()" title="Painel do Dono / Editar Preços e Fotos / Publicar Anúncio">
+            <i class="fa-solid fa-crown" style="color: var(--gold-primary);"></i>
+            <span>Área do Dono</span>
+          </button>
+
+          <!-- Cart Button -->
+          <button id="btnOpenCart" class="btn-header-cart" aria-label="Abrir Carrinho">
+            <i class="fa-solid fa-bag-shopping"></i>
+            <span class="cart-badge" id="cartCountBadge">0</span>
+          </button>
+
+          <!-- WhatsApp Direct CTA -->
+          <a href="https://wa.me/5516994463387" target="_blank" rel="noopener" class="btn-whatsapp-direct">
+            <i class="fa-brands fa-whatsapp"></i>
+            <span>Pedir no Zap</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Desktop Sub-Nav -->
+      <nav class="header-subnav" aria-label="Navegação rápida">
+        <a href="#catalogo" class="subnav-link highlight" data-category="todos">
+          <i class="fa-solid fa-fire"></i> Todos os Produtos
+        </a>
+        <a href="#catalogo" class="subnav-link" data-category="audio">
+          <i class="fa-solid fa-volume-high"></i> Áudio & Fones
+        </a>
+        <a href="#catalogo" class="subnav-link" data-category="energia">
+          <i class="fa-solid fa-battery-three-quarters"></i> Power Banks & Carregadores
+        </a>
+        <a href="#catalogo" class="subnav-link" data-category="cabos">
+          <i class="fa-solid fa-bolt"></i> Cabos Turbo
+        </a>
+        <a href="#catalogo" class="subnav-link" data-category="perifericos">
+          <i class="fa-solid fa-computer-mouse"></i> Mouses & Monitores
+        </a>
+        <a href="#catalogo" class="subnav-link" data-category="acessorios">
+          <i class="fa-solid fa-camera"></i> Suportes & Estúdio
+        </a>
+        <a href="#atacado" class="subnav-link">
+          <i class="fa-solid fa-boxes-packing"></i> Tabela Atacado
+        </a>
+      </nav>
+    </div>
+
+    <!-- Mobile Search Bar (Apenas Celular) -->
+    <div class="mobile-search-bar" style="display: none;">
+      <div class="container">
+        <div class="search-input-wrap" style="width: 100%;">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="mobileSearchInput" class="search-input" placeholder="Buscar nos 22 produtos...">
+          <button id="mobileSearchClear" class="search-clear-btn" style="display: none;" aria-label="Limpar busca">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================================================
+       HERO BANNER COMPACTO
+       ========================================================================== -->
+  <section class="hero-section" id="inicio">
+    <div class="container">
+      <div class="hero-card-banner">
+        <!-- Text & CTAs -->
+        <div class="hero-content">
+          <div class="hero-tag">
+            <i class="fa-solid fa-shield-halved"></i> Distribuição Direta & Varejo
+          </div>
+
+          <h1 class="hero-title">
+            Tecnologia de <span class="text-gradient">Alta Performance</span> e Preço Justo.
+          </h1>
+
+          <p class="hero-description">
+            Compre direto da <strong>Gazzano Fonetech</strong> com pronta entrega, teste rigoroso de qualidade e atendimento direto no WhatsApp. Abastecemos seu dia a dia ou seu comércio com a máxima agilidade.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#catalogo" class="btn-primary">
+              <i class="fa-solid fa-grid-2"></i> Ver Produtos
+            </a>
+            <a href="https://wa.me/5516994463387?text=Ol%C3%A1%20Gazzano%20Fonetech!%20Gostaria%20de%20fazer%20um%20pedido." target="_blank" rel="noopener" class="btn-secondary">
+              <i class="fa-brands fa-whatsapp" style="color: var(--whatsapp-green);"></i> Atendimento Zap
+            </a>
+          </div>
+
+          <div class="hero-stats-row">
+            <div class="hero-stat-col">
+              <span class="hero-stat-value">+4.800</span>
+              <span class="hero-stat-label">Pedidos Entregues</span>
+            </div>
+            <div class="hero-stat-col">
+              <span class="hero-stat-value">100%</span>
+              <span class="hero-stat-label">Garantia & Testado</span>
+            </div>
+            <div class="hero-stat-col">
+              <span class="hero-stat-value">24 Horas</span>
+              <span class="hero-stat-label">Postagem Imediata</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Showcase Visual -->
+        <div class="hero-visual-card">
+          <img src="assets/images/hero-banner-tech.jpg" alt="Showcase Gazzano" class="hero-visual-img">
+          <div class="hero-visual-badge">
+            <div>
+              <div style="font-size: 0.8rem; font-weight: 700; color: #fff;">Caixa Inova MD-13345D HiFi</div>
+              <div style="font-size: 0.75rem; color: var(--gold-primary); font-weight: 800;">R$ 27,90 <span style="font-size: 0.65rem; color: #fff; opacity: 0.8;">(10% OFF no PIX)</span></div>
+            </div>
+            <button class="btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; background: var(--whatsapp-green); color: #064e3b;" onclick="window.app.buyNowWhatsApp('caixa-som-inova-md13345d')">
+              Pedir
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       TRUST PILLARS
+       ========================================================================== -->
+  <section class="trust-bar">
+    <div class="container trust-grid">
+      <div class="trust-item">
+        <div class="trust-icon-box"><i class="fa-solid fa-truck-fast"></i></div>
+        <div>
+          <div class="trust-title">Envio Expresso 24h</div>
+          <div class="trust-sub">Brasil todo ou motoboy no DDD 16.</div>
+        </div>
+      </div>
+
+      <div class="trust-item">
+        <div class="trust-icon-box"><i class="fa-solid fa-shield-heart"></i></div>
+        <div>
+          <div class="trust-title">Garantia 90 Dias</div>
+          <div class="trust-sub">Troca rápida em caso de defeito.</div>
+        </div>
+      </div>
+
+      <div class="trust-item">
+        <div class="trust-icon-box"><i class="fa-brands fa-pix"></i></div>
+        <div>
+          <div class="trust-title">10% OFF no PIX</div>
+          <div class="trust-sub">Desconto imediato em cada item.</div>
+        </div>
+      </div>
+
+      <div class="trust-item">
+        <div class="trust-icon-box"><i class="fa-brands fa-whatsapp"></i></div>
+        <div>
+          <div class="trust-title">Atendimento Direto</div>
+          <div class="trust-sub">(16) 99446-3387 com o Gazzano.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       FLASH DEALS / COUNTDOWN BANNER
+       ========================================================================== -->
+  <section class="flash-deals-section">
+    <div class="container">
+      <div class="deals-banner-card">
+        <div>
+          <span class="deals-badge"><i class="fa-solid fa-fire"></i> LOTE PROMOCIONAL LIMITADO</span>
+          <h2 class="deals-title">Ofertas com Preço de Distribuição</h2>
+        </div>
+
+        <div class="countdown-box">
+          <div class="timer-slot">
+            <div class="timer-num" id="timerHours">14</div>
+            <div class="timer-lbl">Horas</div>
+          </div>
+          <span class="timer-divider">:</span>
+          <div class="timer-slot">
+            <div class="timer-num" id="timerMinutes">42</div>
+            <div class="timer-lbl">Min</div>
+          </div>
+          <span class="timer-divider">:</span>
+          <div class="timer-slot">
+            <div class="timer-num" id="timerSeconds">19</div>
+            <div class="timer-lbl">Seg</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       CATALOGO DE PRODUTOS (OS 3 PRODUTOS SELECIONADOS)
+       ========================================================================== -->
+  <section class="catalog-section" id="catalogo">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="section-tag">PRODUTOS DISPONÍVEIS</div>
+          <h2 class="section-title">Nossos Destaques</h2>
+        </div>
+
+        <div class="sort-wrapper">
+          <label for="sortSelect"><i class="fa-solid fa-arrow-down-short-wide"></i> Ordenar:</label>
+          <select id="sortSelect" class="sort-select">
+            <option value="featured">Mais Relevantes</option>
+            <option value="price-asc">Menor Preço</option>
+            <option value="price-desc">Maior Preço</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="filter-bar">
+        <div class="category-pills">
+          <button class="cat-pill active" data-category="todos">
+            Todos os Produtos <span class="cat-pill-count">22</span>
+          </button>
+          <button class="cat-pill" data-category="audio">
+            <i class="fa-solid fa-volume-high"></i> Áudio & Fones
+          </button>
+          <button class="cat-pill" data-category="energia">
+            <i class="fa-solid fa-battery-three-quarters"></i> Power Banks & Carregadores
+          </button>
+          <button class="cat-pill" data-category="cabos">
+            <i class="fa-solid fa-bolt"></i> Cabos Turbo
+          </button>
+          <button class="cat-pill" data-category="perifericos">
+            <i class="fa-solid fa-computer-mouse"></i> Mouses & Monitores
+          </button>
+          <button class="cat-pill" data-category="acessorios">
+            <i class="fa-solid fa-camera"></i> Suportes & Estúdio
+          </button>
+        </div>
+
+        <div class="mobile-filter-actions">
+          <div class="mobile-mode-switch">
+            <span class="mode-label"><i class="fa-solid fa-boxes-stacked"></i> Preço de Atacado:</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="mobileWholesaleToggle">
+              <span class="slider round"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Product Cards Grid (3 cards bem proporcionados) -->
+      <div id="productsGrid" class="products-grid">
+        <!-- Rendered via JavaScript -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       WHOLESALE & DISTRIBUTOR (ATACADO)
+       ========================================================================== -->
+  <section class="wholesale-section" id="atacado">
+    <div class="container">
+      <div class="wholesale-box">
+        <div>
+          <span style="font-size: 0.725rem; font-weight: 800; color: var(--gold-primary); letter-spacing: 0.05em; text-transform: uppercase;">
+            CONDIÇÕES PARA LOJISTAS & REVENDA
+          </span>
+          <h2 class="wholesale-title">Quer Comprar no Atacado para Revender?</h2>
+          <p class="wholesale-text">
+            Fornecemos caixas de som, power banks e mouses com preços especiais para assistências técnicas e lojistas da região e de todo o Brasil. Margens reais de lucro de até 150%.
+          </p>
+
+          <div class="wholesale-benefits">
+            <div class="wholesale-benefit-item">
+              <i class="fa-solid fa-check"></i> Faturamento ágil
+            </div>
+            <div class="wholesale-benefit-item">
+              <i class="fa-solid fa-check"></i> Preços progressivos
+            </div>
+            <div class="wholesale-benefit-item">
+              <i class="fa-solid fa-check"></i> Garantia expressa de 90 dias
+            </div>
+            <div class="wholesale-benefit-item">
+              <i class="fa-solid fa-check"></i> Retirada no mesmo dia (DDD 16)
+            </div>
+          </div>
+
+          <a href="https://wa.me/5516994463387?text=Ol%C3%A1%20Gazzano!%20Tenho%20loja%20e%20gostaria%20da%20tabela%20de%20atacado." target="_blank" rel="noopener" class="btn-primary" style="background: var(--whatsapp-green); color: #064e3b;">
+            <i class="fa-brands fa-whatsapp"></i> Falar com o Gazzano no WhatsApp
+          </a>
+        </div>
+
+        <div class="wholesale-card-action">
+          <div style="font-size: 2.2rem; color: var(--gold-primary); margin-bottom: 0.5rem;">
+            <i class="fa-solid fa-boxes-stacked"></i>
+          </div>
+          <h3 style="font-size: 1.1rem; color: #fff; margin-bottom: 0.35rem;">Atendimento Direto</h3>
+          <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1rem;">
+            Negocie direto pelo telefone/WhatsApp <strong>(16) 99446-3387</strong>.
+          </p>
+          <div style="font-size: 0.75rem; color: var(--gold-primary); font-weight: 700;">
+            <i class="fa-solid fa-truck"></i> Pronta entrega imediata
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       FOOTER
+       ========================================================================== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <img src="assets/images/logo-gazzano-fonetech.png" alt="Gazzano Logo" class="footer-brand-logo">
+          <p style="font-size: 0.8rem; line-height: 1.5; margin-bottom: 0.75rem;">
+            <strong>Gazzano Fonetech</strong> - Especialistas em eletrônicos portáteis, áudio estéreo HiFi e acessórios de recarga rápida.
+          </p>
+          <div style="font-size: 0.75rem; color: var(--gold-primary); font-weight: 700;">
+            <i class="fa-solid fa-location-dot"></i> Região de Ribeirão Preto & Franca - SP
+          </div>
+        </div>
+
+        <div>
+          <h4 class="footer-heading">Navegação</h4>
+          <ul class="footer-links">
+            <li><a href="#catalogo">Caixa Inova MD-13345D</a></li>
+            <li><a href="#catalogo">Power Bank Inova 20.000mAh</a></li>
+            <li><a href="#catalogo">Mouse Óptico Invas IN-20057</a></li>
+            <li><a href="#atacado">Tabela de Atacado</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-heading">Contato & Pedidos</h4>
+          <div style="margin-bottom: 0.6rem;">
+            <strong>WhatsApp:</strong><br>
+            <a href="https://wa.me/5516994463387" target="_blank" style="color: var(--whatsapp-green); font-weight: 700;">(16) 99446-3387</a>
+          </div>
+          <div style="margin-bottom: 0.6rem;">
+            <strong>Horário:</strong> Seg. a Sáb. 08:00 às 20:00
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>&copy; 2026 Gazzano Fonetech. Todos os direitos reservados.</div>
+        <div style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap;">
+          <span><i class="fa-solid fa-lock" style="color: var(--whatsapp-green);"></i> Compra 100% Segura</span>
+          <span><i class="fa-brands fa-pix" style="color: var(--whatsapp-green);"></i> PIX Instantâneo</span>
+          <button onclick="window.app.toggleAdminMode()" class="footer-admin-link" title="Acessar Modo Lojista / Editar Produtos">
+            <i class="fa-solid fa-crown" style="color: var(--gold-primary);"></i> Painel do Dono
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==========================================================================
+       BARRA DE NAVEGAÇÃO INFERIOR FIXA (VERSÃO DE CELULAR)
+       ========================================================================== -->
+  <nav class="mobile-bottom-nav" aria-label="Navegação Mobile">
+    <a href="#inicio" class="mobile-nav-btn active">
+      <i class="fa-solid fa-house"></i>
+      <span>Início</span>
+    </a>
+    <a href="#catalogo" class="mobile-nav-btn">
+      <i class="fa-solid fa-grid-2"></i>
+      <span>Produtos</span>
+    </a>
+    <button class="mobile-nav-btn" onclick="window.app.openCartDrawer()">
+      <i class="fa-solid fa-bag-shopping"></i>
+      <span>Carrinho</span>
+      <span class="mobile-cart-badge" id="mobileCartCountBadge">0</span>
+    </button>
+    <a href="https://wa.me/5516994463387" target="_blank" class="mobile-nav-btn zap-btn">
+      <i class="fa-brands fa-whatsapp"></i>
+      <span>WhatsApp</span>
+    </a>
+  </nav>
+
+  <!-- ==========================================================================
+       CART DRAWER (SLIDE-OVER)
+       ========================================================================== -->
+  <div id="cartDrawerOverlay" class="cart-drawer-overlay"></div>
+  <aside id="cartDrawer" class="cart-drawer" aria-label="Carrinho">
+    <div class="cart-header">
+      <div class="cart-header-title">
+        <i class="fa-solid fa-bag-shopping" style="color: var(--gold-primary);"></i>
+        <span>Meu Carrinho</span>
+      </div>
+      <button id="btnCloseDrawer" class="btn-close-drawer" aria-label="Fechar">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="cart-shipping-bar">
+      <div id="shippingBarText" style="color: var(--text-secondary);">
+        Faltam <strong>R$ 150,00</strong> para <strong>FRETE GRÁTIS</strong>!
+      </div>
+      <div class="progress-track">
+        <div id="shippingProgressFill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <div id="cartItemsList" class="cart-items-list">
+      <!-- Items do carrinho -->
+    </div>
+
+    <div class="cart-footer">
+      <div class="coupon-row">
+        <input type="text" id="couponInput" class="coupon-input" placeholder="Cupom (ex: GAZZANO10)">
+        <button id="btnApplyCoupon" class="btn-coupon">Aplicar</button>
+      </div>
+
+      <div class="cart-summary-line">
+        <span>Subtotal:</span>
+        <strong id="cartSubtotal" style="color: #fff;">R$ 0,00</strong>
+      </div>
+
+      <div id="cartDiscountRow" class="cart-summary-line" style="display: none; color: var(--whatsapp-green);">
+        <span>Desconto Cupom:</span>
+        <strong id="cartDiscountVal">-R$ 0,00</strong>
+      </div>
+
+      <div class="cart-summary-line">
+        <span>Frete:</span>
+        <span id="cartShippingVal" style="color: var(--text-muted);">Calculado no fechamento</span>
+      </div>
+
+      <div class="cart-total-line">
+        <span>Total:</span>
+        <span id="cartTotal" class="cart-total-val">R$ 0,00</span>
+      </div>
+
+      <button id="btnOpenCheckoutModal" class="btn-checkout-zap">
+        <i class="fa-brands fa-whatsapp"></i> Finalizar Pedido no WhatsApp
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==========================================================================
+       PRODUCT DETAIL MODAL
+       ========================================================================== -->
+  <div id="productModalOverlay" class="modal-overlay">
+    <div class="product-modal-dialog">
+      <div class="mobile-sheet-handle"></div>
+      <button id="btnProductModalClose" class="btn-modal-close" aria-label="Fechar Modal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      
+      <div id="productModalDynamicContent" style="display: contents;">
+        <!-- Dinâmico -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       CHECKOUT MODAL (WHATSAPP SENDER)
+       ========================================================================== -->
+  <div id="checkoutModalOverlay" class="modal-overlay">
+    <div class="checkout-modal-dialog">
+      <div class="mobile-sheet-handle"></div>
+      <button id="btnCheckoutModalClose" class="btn-modal-close" aria-label="Fechar">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Finalizar no WhatsApp</h3>
+      <p style="font-size: 0.775rem; color: var(--text-secondary); margin-bottom: 1.25rem;">Preencha seus dados para gerarmos seu pedido pronto para envio.</p>
+
+      <form id="checkoutForm">
+        <div class="form-group">
+          <label for="checkoutName" class="form-label">Seu Nome Completo *</label>
+          <input type="text" id="checkoutName" class="form-control" placeholder="Ex: Roberto Carlos" required>
+        </div>
+
+        <div class="form-group">
+          <label for="checkoutPhone" class="form-label">Seu WhatsApp com DDD *</label>
+          <input type="tel" id="checkoutPhone" class="form-control" placeholder="Ex: (16) 99999-9999" required>
+        </div>
+
+        <div class="form-group">
+          <label for="checkoutAddress" class="form-label">Endereço de Entrega *</label>
+          <input type="text" id="checkoutAddress" class="form-control" placeholder="Ex: Rua São Paulo, 1234 - Centro" required>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="checkoutCity" class="form-label">Cidade / Estado *</label>
+            <input type="text" id="checkoutCity" class="form-control" placeholder="Ex: Ribeirão Preto - SP" required>
+          </div>
+
+          <div class="form-group">
+            <label for="checkoutPayment" class="form-label">Pagamento *</label>
+            <select id="checkoutPayment" class="form-control">
+              <option value="PIX com 10% de desconto">PIX (10% OFF)</option>
+              <option value="Cartão de Crédito">Cartão de Crédito</option>
+              <option value="Dinheiro / Retirada">Dinheiro / Retirada</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="checkoutNotes" class="form-label">Observações (opcional)</label>
+          <input type="text" id="checkoutNotes" class="form-control" placeholder="Ex: Entregar após as 14h...">
+        </div>
+
+        <button type="submit" class="btn-checkout-zap" style="margin-top: 0.75rem;">
+          <i class="fa-brands fa-whatsapp"></i> Enviar Pedido para o WhatsApp (16) 99446-3387
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       LIGHTBOX MODAL (VISUALIZADOR EM TELA CHEIA)
+       ========================================================================== -->
+  <div id="lightboxOverlay" class="lightbox-overlay" onclick="window.app.closeLightbox()">
+    <div class="lightbox-content" onclick="event.stopPropagation()">
+      <button class="lightbox-close" onclick="window.app.closeLightbox()" aria-label="Fechar tela cheia">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <img id="lightboxImg" src="" alt="Imagem Ampliada" class="lightbox-img">
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL DE AUTENTICAÇÃO DO LOJISTA (SENHA / PIN)
+       ========================================================================== -->
+  <div id="adminPinModalOverlay" class="modal-overlay">
+    <div class="checkout-modal-dialog" style="max-width: 420px; text-align: center;">
+      <button class="btn-modal-close" onclick="window.app.closeAdminPinModal()" aria-label="Fechar">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      
+      <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(234, 179, 8, 0.15); border: 2px solid var(--gold-primary); display: flex; align-items: center; justify-content: center; margin: 0.5rem auto 1rem auto;">
+        <i class="fa-solid fa-crown" style="font-size: 1.6rem; color: var(--gold-primary);"></i>
+      </div>
+
+      <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 0.3rem;">Painel do Dono</h3>
+      <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
+        Digite a senha de administrador para gerenciar preços, fotos e publicar novos anúncios.
+      </p>
+
+      <form id="adminPinForm" onsubmit="event.preventDefault(); window.app.verifyAdminPin();">
+        <div class="form-group" style="text-align: left;">
+          <label for="adminPinInput" class="form-label">Senha de Acesso</label>
+          <input type="password" id="adminPinInput" class="form-control" placeholder="Digite a senha..." style="font-size: 1.1rem; letter-spacing: 2px; text-align: center;" required autofocus>
+          <div style="font-size: 0.72rem; color: var(--gold-primary); margin-top: 0.4rem; text-align: center;">
+            <i class="fa-solid fa-circle-info"></i> Senha padrão: <strong>1234</strong>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 0.75rem;">
+          <i class="fa-solid fa-unlock-keyhole"></i> Entrar no Painel do Dono
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL DE EDIÇÃO & PUBLICAÇÃO DE ANÚNCIOS (PAINEL DO DONO)
+       ========================================================================== -->
+  <div id="adminProductModalOverlay" class="modal-overlay">
+    <div class="admin-modal-dialog">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title">
+          <i class="fa-solid fa-pen-to-square" style="color: var(--gold-primary);"></i>
+          <span id="adminModalMainTitle">Publicar Novo Anúncio</span>
+        </div>
+        <button class="btn-modal-close" onclick="window.app.closeAdminProductModal()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="adminProductForm" onsubmit="event.preventDefault(); window.app.saveAdminProduct();">
+        <input type="hidden" id="adminProdId" value="">
+
+        <!-- Dados Básicos -->
+        <div class="form-group">
+          <label for="adminProdName" class="form-label">Nome Completo do Produto *</label>
+          <input type="text" id="adminProdName" class="form-control" placeholder="Ex: Fone Bluetooth Inova TWS Pro Estéreo" required>
+        </div>
+
+        <div class="form-group">
+          <label for="adminProdSubtitle" class="form-label">Subtítulo / Chamada Rápida</label>
+          <input type="text" id="adminProdSubtitle" class="form-control" placeholder="Ex: Graves Potentes, Bateria de 24h e Resistente à Água">
+        </div>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="adminProdCategory" class="form-label">Categoria *</label>
+            <select id="adminProdCategory" class="form-control" required>
+              <option value="audio">Áudio & Fones</option>
+              <option value="energia">Power Banks & Carregadores</option>
+              <option value="cabos">Cabos Turbo</option>
+              <option value="perifericos">Mouses & Monitores</option>
+              <option value="acessorios">Suportes & Estúdio</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="adminProdBadge" class="form-label">Selo de Destaque</label>
+            <select id="adminProdBadge" class="form-control">
+              <option value="NOVIDADE">NOVIDADE</option>
+              <option value="OFERTA RELÂMPAGO">OFERTA RELÂMPAGO</option>
+              <option value="MAIS VENDIDO">MAIS VENDIDO</option>
+              <option value="PREÇO BAIXO">PREÇO BAIXO</option>
+              <option value="DESTAQUE">DESTAQUE</option>
+              <option value="SUPER PROMO">SUPER PROMO</option>
+              <option value="SEM SELO">Sem Selo</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Preços e Estoque -->
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="adminProdPrice" class="form-label">Preço Varejo (R$) *</label>
+            <input type="number" step="0.01" min="0" id="adminProdPrice" class="form-control" placeholder="Ex: 49.90" required oninput="window.app.autoUpdateAdminInstallments()">
+          </div>
+
+          <div class="form-group">
+            <label for="adminProdWholesalePrice" class="form-label">Preço Atacado (R$) *</label>
+            <input type="number" step="0.01" min="0" id="adminProdWholesalePrice" class="form-control" placeholder="Ex: 32.00" required>
+          </div>
+        </div>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="adminProdOriginalPrice" class="form-label">Preço Original "De" (R$)</label>
+            <input type="number" step="0.01" min="0" id="adminProdOriginalPrice" class="form-control" placeholder="Ex: 79.90 (para mostrar desconto)">
+          </div>
+
+          <div class="form-group">
+            <label for="adminProdStock" class="form-label">Estoque Disponível (unidades) *</label>
+            <input type="number" min="0" id="adminProdStock" class="form-control" placeholder="Ex: 25" required>
+          </div>
+        </div>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="adminProdWholesaleMin" class="form-label">Mínimo para Preço Atacado (un.)</label>
+            <input type="number" min="1" id="adminProdWholesaleMin" class="form-control" value="5">
+          </div>
+
+          <div class="form-group">
+            <label for="adminProdInstallments" class="form-label">Texto de Parcelamento</label>
+            <input type="text" id="adminProdInstallments" class="form-control" placeholder="Ex: 3x de R$ 16,63">
+          </div>
+        </div>
+
+        <!-- Foto Principal (Hero) -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.25rem;">
+          <div style="font-weight: 700; color: #fff; margin-bottom: 0.35rem; display: flex; align-items: center; justify-content: space-between;">
+            <span><i class="fa-solid fa-image" style="color: var(--gold-primary);"></i> Foto Principal do Produto (Hero) *</span>
+            <span style="font-size: 0.7rem; color: var(--gold-primary); font-weight: normal;">Upload direto ou link</span>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+            <label class="btn-admin-nav" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); color: #fff;">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Carregar do Computador / Celular
+              <input type="file" id="adminHeroFileInput" accept="image/*" style="display: none;" onchange="window.app.handleHeroFileUpload(this)">
+            </label>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.5rem;">
+            <input type="text" id="adminHeroUrlInput" class="form-control" placeholder="Ou cole o link/caminho da foto (ex: assets/images/...)" oninput="window.app.handleHeroUrlChange(this.value)">
+          </div>
+
+          <div class="admin-img-preview-box" id="adminHeroPreviewBox">
+            <img id="adminHeroPreviewImg" src="assets/images/speaker-studio.jpg" alt="Prévia da Foto Principal">
+          </div>
+          <div class="admin-helper-text">
+            Esta é a imagem de capa principal que aparece no catálogo e em destaque no modal.
+          </div>
+        </div>
+
+        <!-- Fotos Secundárias (Galeria) -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.25rem;">
+          <div style="font-weight: 700; color: #fff; margin-bottom: 0.35rem; display: flex; align-items: center; justify-content: space-between;">
+            <span><i class="fa-solid fa-images" style="color: var(--gold-primary);"></i> Fotos Secundárias (Galeria do Modal)</span>
+            <span style="font-size: 0.7rem; color: var(--gold-primary); font-weight: normal;">Sem limites de fotos</span>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+            <label class="btn-admin-nav" style="background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); color: #fff;">
+              <i class="fa-solid fa-plus"></i> Adicionar Foto(s) do Aparelho
+              <input type="file" id="adminGalleryFileInput" accept="image/*" multiple style="display: none;" onchange="window.app.handleGalleryFileUpload(this)">
+            </label>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="adminGalleryUrlInput" class="form-control" placeholder="Ou cole o link de uma imagem secundária...">
+            <button type="button" class="btn-secondary" style="white-space: nowrap; padding: 0.5rem 0.85rem;" onclick="window.app.addGalleryUrl()">
+              Adicionar
+            </button>
+          </div>
+
+          <div class="admin-gallery-preview-row" id="adminGalleryPreviewRow">
+            <!-- Miniaturas dinâmicas geradas -->
+          </div>
+          <div class="admin-helper-text">
+            Clique no X vermelho para remover qualquer foto da galeria secundária.
+          </div>
+        </div>
+
+        <!-- Cores e Variações -->
+        <div class="form-group">
+          <label for="adminColorsInput" class="form-label">Cores Disponíveis (separadas por vírgula)</label>
+          <input type="text" id="adminColorsInput" class="form-control" placeholder="Ex: Preto, Prata, Azul, Vermelho" value="Preto">
+        </div>
+
+        <!-- Especificações Técnicas -->
+        <div class="form-group">
+          <label for="adminSpecsInput" class="form-label">Especificações Técnicas (uma por linha no formato "Item: Valor")</label>
+          <textarea id="adminSpecsInput" class="form-control" rows="4" placeholder="Conexão: Bluetooth 5.4&#10;Bateria: 1200mAh Recarregável&#10;Garantia: 90 dias Gazzano"></textarea>
+        </div>
+
+        <!-- Descrição -->
+        <div class="form-group">
+          <label for="adminDescriptionInput" class="form-label">Descrição Detalhada do Produto</label>
+          <textarea id="adminDescriptionInput" class="form-control" rows="3" placeholder="Descreva os pontos fortes, diferenciais de áudio, recarga ou acabamento do item..."></textarea>
+        </div>
+
+        <!-- Ações do Formulário -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 1.5rem; flex-wrap: wrap;">
+          <div>
+            <button type="button" id="btnAdminDeleteProd" class="btn-admin-nav btn-logout-admin" style="display: none;" onclick="window.app.deleteAdminProduct()">
+              <i class="fa-solid fa-trash-can"></i> Excluir Este Anúncio
+            </button>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem;">
+            <button type="button" class="btn-secondary" onclick="window.app.closeAdminProductModal()">
+              Cancelar
+            </button>
+            <button type="submit" class="btn-primary" style="background: var(--gold-gradient); color: #000; font-weight: 800;">
+              <i class="fa-solid fa-check"></i> <span id="adminBtnSubmitText">Publicar Anúncio</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Scripts -->
+  <script src="assets/js/products.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
