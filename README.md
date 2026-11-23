@@ -1,52 +1,99 @@
-# Gazzano Fonetech - Loja Virtual Completa & Distribuição
+# Gazzano Fonetech - Loja Virtual Completa com Banco de Dados Relacional SQLite
 
-Loja virtual profissional de alta conversão, desenvolvida com estética **Obsidian Luxury Tech** sob medida para a **Gazzano Fonetech**.
+Loja virtual profissional de alta conversão, desenvolvida com estética **Obsidian Luxury Tech** sob medida para a **Gazzano Fonetech**, agora equipada com **Banco de Dados Relacional SQLite** persistente em disco (`data/gazzano.db`) e **API REST** nativa.
 
 ---
 
-## 🚀 Como Visualizar e Testar a Loja
+## 🚀 Como Iniciar a Loja com Banco de Dados
 
-Você tem duas formas simples de abrir sua loja:
+### 1. Iniciar com Node.js / NPM (Recomendado - Com Banco de Dados SQLite Ativo)
+No terminal da pasta do projeto, execute:
 
-### 1. Diretamente no Navegador (Mais Rápido)
-Basta dar um duplo clique no arquivo [`index.html`](file:///c:/Users/Rafa/OneDrive/Área%20de%20Trabalho/site%20helio/index.html) no seu computador. Ele abrirá instantaneamente no Chrome, Edge ou qualquer navegador moderno.
-
-### 2. Através de Servidor Local
-Se quiser rodar como servidor local:
 ```bash
-python -m http.server 8080
+npm start
 ```
-E acesse no navegador: `http://localhost:8080`
+*(ou se preferir `node server.js`)*
+
+Acesse no navegador:
+👉 **`http://localhost:3000`**
+
+Ao abrir, você verá o indicador no topo:
+🟢 **SQLite Ativo** — Todas as contas de clientes, compras e modificações feitas pelo Administrador serão salvas instantaneamente no arquivo `data/gazzano.db` em disco.
+
+### 2. Modo de Desenvolvimento com Auto-Reload
+```bash
+npm run dev
+```
+
+### 3. Modo Local Estático (Offline)
+Se preferir abrir diretamente sem iniciar o servidor, basta dar um duplo clique em [`index.html`](file:///c:/Users/Rafa/OneDrive/Área%20de%20Trabalho/site%20helio/index.html). A loja detecta automaticamente o ambiente e opera em modo offline com espelhamento local seguro.
 
 ---
 
-## 🔐 Sistema Completo de Contas & Controle de Permissões
+## 💾 Banco de Dados Relacional SQLite (`data/gazzano.db`)
 
-O site possui um sistema robusto e seguro de autenticação e contas com hash criptográfico nativo (SHA-256 via Web Crypto API):
+O sistema conta com um banco relacional SQLite nativo (WAL Mode com integridade referencial e chaves estrangeiras ativas), com as seguintes tabelas estruturadas:
+
+1. **`users` (Contas de Clientes e Administradores):**
+   - `id`: Identificador único (`usr_...`)
+   - `name`: Nome completo
+   - `email`: E-mail único (com índice rápido)
+   - `phone`: Telefone / WhatsApp
+   - `role`: Papel de acesso (`admin`, `wholesale`, `customer`)
+   - `password_hash`: Hash criptográfico SHA-256 da senha
+   - `cep`, `street`, `number`, `neighborhood`, `city`, `state`: Endereço completo de entrega
+   - `created_at`, `updated_at`: Timestamps de auditoria
+
+2. **`sessions` (Sessões e Tokens de Autenticação):**
+   - `token`: Token seguro gerado a cada login
+   - `user_id`: Chave estrangeira ligada à tabela `users` (`ON DELETE CASCADE`)
+   - `expires_at`: Data de validade da sessão
+   - `created_at`: Data de emissão
+
+3. **`products` (Catálogo de Produtos):**
+   - `id`: Identificador amigável do produto
+   - `name`, `subtitle`, `category`, `badge`, `badge_type`
+   - `price`, `wholesale_price`, `original_price`, `stock`, `wholesale_min_qty`
+   - `installments`, `pix_discount_percent`, `rating`, `reviews_count`
+   - `hero_image`, `images_json`, `colors_json`, `specs_json`, `description`
+   - `created_at`, `updated_at`
+
+4. **`orders` (Histórico de Pedidos de Clientes):**
+   - `id`: Código do pedido (`PED-XXXX`)
+   - `user_id`: ID do cliente cadastrado (ou nulo se visitante)
+   - `user_name`, `user_email`, `user_phone`
+   - `subtotal`, `discount`, `shipping_cost`, `total`
+   - `payment_method`, `shipping_address`, `notes`, `status`
+   - `items_json`: JSON estruturado de todos os produtos comprados
+   - `created_at`: Data/hora do fechamento
+
+---
+
+## 🔐 Sistema de Contas & Controle de Permissões
 
 ### 👑 Tipos de Contas e Níveis de Acesso:
 1. **Administrador (`admin`):**
-   - **Exclusividade total de edição:** Somente a conta com papel de Administrador tem permissão para adicionar, editar, alterar fotos, preços, estoques ou excluir produtos do catálogo.
+   - **Exclusividade total de edição:** Somente a conta com papel de Administrador tem permissão para adicionar, editar, alterar fotos, preços, estoques ou excluir produtos do catálogo no SQLite.
    - Acesso à barra dourada superior de ferramentas administrativas.
-   - Painel de Gerenciamento de Usuários (promoção/rebaixamento de contas entre Admin, Lojista e Cliente, e exclusão de contas).
-   - Acesso ao Histórico Geral de todos os pedidos recebidos.
-   - Exportação e restauração do arquivo `products.js`.
+   - **Modal de Gestão do Banco de Dados SQLite:** Visualização em tempo real de estatísticas (contas cadastradas, produtos no banco, pedidos salvos, caminho do arquivo) e botão de **Download de Backup (.db)**.
+   - **Painel de Gerenciamento de Usuários:** Listagem de todas as contas cadastradas no SQLite, promoção/rebaixamento entre Admin, Lojista e Cliente, e exclusão de contas.
+   - **Histórico Geral de Pedidos:** Acesso a todos os pedidos efetuados por todos os clientes.
 
 2. **Lojista / Revendedor Atacado (`wholesale`):**
-   - Conta voltada para revendedores e assistências técnicas.
+   - Conta voltada para revendedores e lojistas parceiros.
    - Ativa automaticamente a tabela e preços de atacado direto na loja.
-   - **Não possui acesso** a ferramentas de edição de produtos (bloqueio estrito).
+   - **Não possui acesso** a ferramentas de edição de produtos (bloqueio estrito de segurança).
    - Acesso ao histórico dos próprios pedidos e perfil com endereço salvo.
 
 3. **Cliente Varejo (`customer`):**
    - Conta padrão para compradores individuais.
-   - Cadastro rápido com Nome, E-mail, Telefone e Senha.
-   - Salva perfil e endereço de entrega completo para preenchimento automático no checkout.
-   - Acompanha histórico dos próprios pedidos.
+   - Cadastro com Nome, E-mail, Telefone e Senha (criptografada).
+   - Salva perfil e endereço de entrega completo no SQLite para preenchimento automático no checkout.
+   - Acompanha histórico dos próprios pedidos realizados.
    - **Totalmente bloqueado** para qualquer alteração no catálogo.
 
-### 🔑 Credenciais Iniciais de Demonstração:
-- **Conta Administrador Geral:**
+### 🔑 Credenciais Iniciais Pré-Cadastradas no Banco:
+- **Conta Administrador Geral (Dono):**
   - E-mail: `admin@gazzanofonetech.com.br`
   - Senha inicial: `admin123`
 - **Conta Lojista (Atacado):**
@@ -56,35 +103,44 @@ O site possui um sistema robusto e seguro de autenticação e contas com hash cr
   - E-mail: `cliente@teste.com`
   - Senha: `admin123`
 
-*(Qualquer usuário também pode criar sua própria conta na aba "Criar Conta", e o administrador pode alterar qualquer senha ou nível no painel a qualquer momento).*
+*(Novos clientes podem criar sua própria conta na aba "Criar Conta", e o administrador pode alterar qualquer senha ou permissão no painel a qualquer momento).*
+
+---
+
+## 🛠️ Endpoints da API REST (`/api/*`)
+
+| Método | Rota | Descrição | Acesso |
+|---|---|---|---|
+| `GET` | `/api/health` | Status da API e métricas do SQLite | Público |
+| `POST` | `/api/auth/register` | Cadastra novo cliente no banco | Público |
+| `POST` | `/api/auth/login` | Login com e-mail e hash de senha | Público |
+| `GET` | `/api/auth/me` | Retorna o usuário da sessão ativa | Autenticado |
+| `POST` | `/api/auth/logout` | Invalida a sessão no banco | Autenticado |
+| `PUT` | `/api/auth/profile` | Atualiza nome, fone e endereço | Autenticado |
+| `POST` | `/api/auth/change-password` | Altera a senha do usuário | Autenticado |
+| `POST` | `/api/auth/forgot-password` | Redefine senha por e-mail | Público |
+| `GET` | `/api/products` | Lista os produtos persistidos | Público |
+| `POST` | `/api/products` | Cria novo produto no banco | 👑 Admin Only |
+| `PUT` | `/api/products/:id` | Atualiza produto existente | 👑 Admin Only |
+| `DELETE` | `/api/products/:id` | Exclui produto do banco | 👑 Admin Only |
+| `POST` | `/api/products/reset` | Restaura catálogo de fábrica | 👑 Admin Only |
+| `POST` | `/api/orders` | Registra novo pedido no banco | Público / Autenticado |
+| `GET` | `/api/orders` | Lista pedidos (próprios ou todos) | Autenticado |
+| `GET` | `/api/admin/users` | Lista todas as contas de clientes | 👑 Admin Only |
+| `PUT` | `/api/admin/users/:id/role` | Altera permissão de conta | 👑 Admin Only |
+| `DELETE` | `/api/admin/users/:id` | Remove conta de cliente | 👑 Admin Only |
+| `GET` | `/api/admin/stats` | Estatísticas detalhadas do SQLite | 👑 Admin Only |
+| `GET` | `/api/admin/backup` | Download do arquivo `gazzano.db` | 👑 Admin Only |
 
 ---
 
 ## 📱 Integração com WhatsApp Oficial: `(16) 99446-3387`
 
-Todos os fluxos de venda estão interligados diretamente com o WhatsApp:
-- **Botão de Compra Rápida nos Cards:** Gera mensagem personalizada com nome do produto, SKU, valor à vista no PIX e cores.
-- **Carrinho de Compras Interativo (Slide-over):** Permite adicionar múltiplos itens, selecionar quantidades, aplicar cupons (`GAZZANO10`) e calcular frete.
-- **Checkout Inteligente com Auto-preenchimento:** Se o cliente estiver conectado, seus dados e endereço salvos são carregados automaticamente no formulário.
-- **Histórico Automático de Pedidos:** Cada fechamento de pedido gera um código identificador (`PED-XXXX`) e é registrado no banco de pedidos local.
-- **Botão Flutuante VIP:** Suporte contínuo com pulso de status "Online agora".
-
----
-
-## 💎 Recursos de Destaque da Loja
-
-1. **Identidade Visual Autêntica:** Utilização da logomarca oficial Gazzano Fonetech no cabeçalho, hero, favicon e rodapé com acabamento de luxo em preto ônix e anéis dourados.
-2. **Fotografia e Visual dos Produtos:**
-   - **Caixa de Som Inova MD-13345D HiFi Bluetooth RGB** (Fotos de estúdio + fotos reais da caixa e encarte promocional).
-   - **Power Bank Inova 20.000mAh B-079D** com display LED e cabos embutidos.
-   - **Mouse Óptico Invas IN-20057** ergonômico.
-   - Catálogo com mais de 20 produtos prontos para distribuição e varejo.
-3. **Modo Varejo vs. Modo Atacado / Lojista:** Alternador em 1 clique que atualiza os preços e mostra condições especiais para revendedores.
-4. **Simulador de Frete (CEP):** Cálculo realista com opções de Motoboy Express para o interior de SP (DDD 16), Sedex e PAC Correios.
-5. **Barra de Frete Grátis Dinâmica:** Estimula o cliente a adicionar mais produtos para atingir o valor de frete grátis (R$ 150,00).
-6. **Cupom de Desconto:** Sistema integrado com cupons promocionais funcionais (`GAZZANO10`, `BEMVINDO`, `FRETEGRATIS`).
-7. **Modal de Detalhes:** Galeria de fotos com miniaturas, seletor de cores reais com amostras cromáticas, especificações técnicas detalhadas e depoimentos.
-8. **Totalmente Responsivo:** Projetado com foco em dispositivos móveis (smartphones) e telas grandes.
+Todos os fluxos de venda continuam interligados com o WhatsApp e agora são registrados no SQLite:
+- **Botão de Compra Rápida nos Cards:** Mensagem estruturada com nome do produto, SKU, valor à vista no PIX e cores.
+- **Carrinho de Compras Interativo:** Múltiplos itens, quantidades, cupom de desconto (`GAZZANO10`) e cálculo de frete.
+- **Checkout Inteligente com Auto-preenchimento:** Carrega endereço e telefone salvos no perfil do usuário no SQLite.
+- **Registro de Compras:** Cada pedido concluído recebe ID único (`PED-XXXX`) e é salvo na tabela `orders` do SQLite.
 
 ---
 
@@ -92,14 +148,21 @@ Todos os fluxos de venda estão interligados diretamente com o WhatsApp:
 
 ```
 site helio/
-├── index.html                   # Estrutura principal da loja e modais de conta
+├── package.json                 # Configuração do projeto e scripts npm
+├── server.js                    # Servidor HTTP nativo e API REST
+├── database.js                  # Módulo de Banco de Dados Relacional SQLite nativo
+├── data/
+│   └── gazzano.db               # Arquivo SQLite persistente em disco (WAL mode)
+├── index.html                   # Interface da loja, modais de conta e banco
 ├── favicon.ico                  # Ícone de favoritos da aba do navegador
-├── README.md                    # Documentação do projeto
+├── README.md                    # Documentação completa do projeto
+├── scratch/
+│   └── test_database_system.js  # Suíte de testes automatizados ponta a ponta
 └── assets/
     ├── css/
-    │   └── style.css            # Estilos Obsidian Luxury e componentes do sistema de contas
+    │   └── style.css            # Estilos Obsidian Luxury, modais de auth e SQLite
     ├── js/
-    │   ├── products.js          # Catálogo de produtos, preços, estoque e fotos
-    │   └── app.js               # Core app, carrinho, WhatsApp checkout e autenticação/contas
-    └── images/                  # Fotos originais, fotos de estúdio e logotipo oficial
+    │   ├── products.js          # Catálogo semente de produtos
+    │   └── app.js               # Core app, cliente API REST, SQLite sync e auth
+    └── images/                  # Fotos originais, fotos de estúdio e logo oficial
 ```

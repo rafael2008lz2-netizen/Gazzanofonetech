@@ -1,8 +1,17 @@
 # Scratch e testes temporários
 scratch/
 
+# Node
+node_modules/
+npm-debug.log*
+
+# Arquivos transitórios do SQLite WAL
+*.db-shm
+*.db-wal
+
 # Sistema operacional e editores
 .DS_Store
 Thumbs.db
 *.log
 .vscode/
+

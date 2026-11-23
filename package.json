@@ -1,0 +1,18 @@
+{
+  "name": "gazzanofonetech",
+  "version": "1.0.0",
+  "description": "Loja Virtual Gazzano Fonetech com Banco de Dados Relacional SQLite",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "ecommerce",
+    "loja-virtual",
+    "sqlite",
+    "gazzanofonetech"
+  ],
+  "author": "Gazzano Fonetech",
+  "license": "ISC"
+}

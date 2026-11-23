@@ -43,6 +43,9 @@
       <button class="btn-admin-nav btn-publish-ad" onclick="window.app.openCreateProductModal()">
         <i class="fa-solid fa-plus-circle"></i> Publicar Anúncio
       </button>
+      <button class="btn-admin-nav" onclick="window.app.openAdminDatabaseModal()" title="Status e Métricas do Banco de Dados SQLite">
+        <i class="fa-solid fa-database" style="color: var(--gold-primary);"></i> Banco SQLite
+      </button>
       <button class="btn-admin-nav" onclick="window.app.openAdminUsersModal()" title="Gerenciar todas as contas e permissões">
         <i class="fa-solid fa-users-gear"></i> Usuários & Contas
       </button>
@@ -78,9 +81,15 @@
         </span>
       </div>
 
-      <a href="https://wa.me/5516994463387" target="_blank" rel="noopener" class="ticker-contact">
-        <i class="fa-brands fa-whatsapp"></i> Zap Oficial: (16) 99446-3387
-      </a>
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div id="dbStatusBadge" class="db-status-badge" onclick="window.app.openAdminDatabaseModal()" title="Status do Banco de Dados Relacional SQLite">
+          <span class="db-status-dot"></span>
+          <span id="dbStatusBadgeText">SQLite Ativo</span>
+        </div>
+        <a href="https://wa.me/5516994463387" target="_blank" rel="noopener" class="ticker-contact">
+          <i class="fa-brands fa-whatsapp"></i> Zap Oficial: (16) 99446-3387
+        </a>
+      </div>
     </div>
   </div>
 
@@ -1181,6 +1190,76 @@
           </div>
         </div>
       </form>
+  <!-- ==========================================================================
+       MODAL DE STATUS DO BANCO DE DADOS RELACIONAL SQLITE
+       ========================================================================== -->
+  <div id="adminDatabaseModalOverlay" class="modal-overlay">
+    <div class="admin-modal-dialog" style="max-width: 650px;">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title">
+          <i class="fa-solid fa-database" style="color: var(--gold-primary);"></i>
+          <span>Banco de Dados Relacional SQLite</span>
+        </div>
+        <button class="btn-modal-close" onclick="window.app.closeAdminDatabaseModal()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-sm); margin-bottom: 1.25rem;" id="dbModalStatusHeader">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <span class="db-status-dot" style="width: 10px; height: 10px;" id="dbModalStatusDot"></span>
+          <div>
+            <div style="font-weight: 800; color: #fff; font-size: 0.95rem;" id="dbModalStatusTitle">SQLite 3 Conectado e Persistente</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);" id="dbModalStatusSub">Modo WAL ativo com integridade referencial</div>
+          </div>
+        </div>
+        <button type="button" class="btn-role-action" onclick="window.app.syncDatabaseNow()" title="Verificar conexão com o banco">
+          <i class="fa-solid fa-rotate"></i> Sincronizar
+        </button>
+      </div>
+
+      <div class="db-metrics-grid">
+        <div class="db-metric-card">
+          <div class="db-metric-label">Contas de Usuários</div>
+          <div class="db-metric-val" id="dbModalUsersCount">3</div>
+        </div>
+        <div class="db-metric-card">
+          <div class="db-metric-label">Produtos no Banco</div>
+          <div class="db-metric-val" id="dbModalProdsCount">22</div>
+        </div>
+        <div class="db-metric-card">
+          <div class="db-metric-label">Pedidos Registrados</div>
+          <div class="db-metric-val" id="dbModalOrdersCount">0</div>
+        </div>
+        <div class="db-metric-card">
+          <div class="db-metric-label">Status do Disco</div>
+          <div class="db-metric-val" style="color: #34d399; font-size: 1.15rem;" id="dbModalDiskStatus">Gravado</div>
+        </div>
+      </div>
+
+      <div class="db-info-box" style="margin-bottom: 1.25rem;">
+        <div style="font-weight: 700; color: #fff; margin-bottom: 0.4rem;">
+          <i class="fa-solid fa-server" style="color: var(--gold-primary);"></i> Localização do Banco no Servidor:
+        </div>
+        <code id="dbModalFilePath">data/gazzano.db</code>
+        <p style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-muted);">
+          Todas as contas cadastradas pelos clientes (senhas criptografadas em SHA-256), histórico de pedidos e anúncios do catálogo estão persistidos no arquivo SQLite no disco.
+        </p>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.5rem;">
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="btn-secondary" onclick="window.app.downloadDatabaseBackup()" title="Baixar cópia de segurança do banco .db">
+            <i class="fa-solid fa-download"></i> Baixar Cópia (.db)
+          </button>
+          <button type="button" class="btn-secondary" onclick="window.app.closeAdminDatabaseModal(); window.app.openAdminUsersModal();">
+            <i class="fa-solid fa-users-gear"></i> Ver Contas
+          </button>
+        </div>
+        <button type="button" class="btn-primary" onclick="window.app.closeAdminDatabaseModal()">
+          Entendido
+        </button>
+      </div>
     </div>
   </div>
 

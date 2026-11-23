@@ -834,3 +834,7 @@ const STORE_CONFIG = {
     "FRETEGRATIS": { freeShipping: true, description: "Frete Cortesia Gazzano" }
   }
 };
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { PRODUCTS, STORE_CONFIG };
+}

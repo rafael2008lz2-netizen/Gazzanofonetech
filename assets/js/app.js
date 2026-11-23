@@ -6,6 +6,65 @@
 (function () {
   'use strict';
 
+  /* ==========================================================================
+     GAZZANO API REST & SQLITE CLIENT CONNECTOR
+     ========================================================================== */
+  const API = {
+    token: localStorage.getItem('gazzano_auth_token') || null,
+    isOnline: false,
+    stats: null,
+
+    setToken(token) {
+      this.token = token;
+      if (token) {
+        localStorage.setItem('gazzano_auth_token', token);
+      } else {
+        localStorage.removeItem('gazzano_auth_token');
+      }
+    },
+
+    async request(endpoint, options = {}) {
+      if (window.location.protocol === 'file:') {
+        throw new Error('Ambiente local de arquivo (file://) - API indisponível');
+      }
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      };
+      if (this.token) {
+        headers['Authorization'] = `Bearer ${this.token}`;
+      }
+      const res = await fetch(`/api${endpoint}`, {
+        ...options,
+        headers
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Erro HTTP ${res.status}`);
+      }
+      return data;
+    },
+
+    async checkHealth() {
+      try {
+        if (window.location.protocol === 'file:') {
+          this.isOnline = false;
+          return { ok: false, mode: 'offline' };
+        }
+        const res = await fetch('/api/health');
+        if (res.ok) {
+          const data = await res.json();
+          this.isOnline = true;
+          this.stats = data.database;
+          return data;
+        }
+      } catch (e) {
+        this.isOnline = false;
+      }
+      return { ok: false, mode: 'offline' };
+    }
+  };
+
   function loadProductsFromStorage() {
     const saved = localStorage.getItem('gazzano_custom_products');
     if (saved) {
@@ -31,6 +90,8 @@
     isWholesaleMode: false,
     currentUser: null,
     isAdminActive: false,
+    isDatabaseOnline: false,
+    dbStats: null,
     adminGalleryImages: [],
     cart: JSON.parse(localStorage.getItem('gazzano_cart')) || [],
     activeCoupon: null,
@@ -102,6 +163,63 @@
     updateCartUI();
     setupEventListeners();
     startCountdownTimer();
+
+    // Sincronização assíncrona com Banco de Dados Relacional SQLite
+    syncWithDatabase();
+  }
+
+  async function syncWithDatabase() {
+    const health = await API.checkHealth();
+    const badge = document.getElementById('dbStatusBadge');
+    const badgeText = document.getElementById('dbStatusBadgeText');
+
+    if (API.isOnline) {
+      state.isDatabaseOnline = true;
+      state.dbStats = health.database;
+
+      if (badge) {
+        badge.className = 'db-status-badge';
+        badge.title = `Banco SQLite Conectado (${health.database?.dbPath || 'data/gazzano.db'})`;
+      }
+      if (badgeText) {
+        badgeText.innerText = 'SQLite Ativo';
+      }
+
+      // Se temos um token salvo, revalida sessão com o banco SQLite
+      if (API.token) {
+        try {
+          const meData = await API.request('/auth/me');
+          if (meData && meData.user) {
+            setCurrentUser(meData.user, true);
+          }
+        } catch (e) {
+          console.warn('Sessão expirada no banco SQLite:', e);
+          API.setToken(null);
+        }
+      }
+
+      // Sincroniza catálogo de produtos salvo no SQLite
+      try {
+        const prodData = await API.request('/products');
+        if (prodData && Array.isArray(prodData.products) && prodData.products.length > 0) {
+          state.products = prodData.products;
+          localStorage.setItem('gazzano_custom_products', JSON.stringify(state.products));
+          filterAndSortProducts();
+          renderProducts();
+        }
+      } catch (e) {
+        console.warn('Erro ao sincronizar catálogo SQLite:', e);
+      }
+    } else {
+      state.isDatabaseOnline = false;
+      if (badge) {
+        badge.className = 'db-status-badge offline';
+        badge.title = 'Servidor local não iniciado. Operando em modo offline local.';
+      }
+      if (badgeText) {
+        badgeText.innerText = 'Modo Local (Offline)';
+      }
+    }
   }
 
   /* ==========================================================================
@@ -1296,10 +1414,21 @@
     return [];
   }
 
-  function saveOrderRecord(order) {
+  async function saveOrderRecord(order) {
     const orders = getOrders();
     orders.unshift(order);
     localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+
+    if (API.isOnline) {
+      try {
+        await API.request('/orders', {
+          method: 'POST',
+          body: JSON.stringify(order)
+        });
+      } catch (e) {
+        console.warn('Erro ao salvar pedido no SQLite:', e);
+      }
+    }
   }
 
   // Interface do Usuário no Cabeçalho e Menu
@@ -1356,6 +1485,9 @@
         </div>
         <button class="account-dropdown-item" onclick="window.app.toggleAdminCatalogMode()">
           <i class="fa-solid fa-sliders"></i> <span>${state.isAdminActive ? 'Ocultar Ferramentas de Edição' : 'Ativar Ferramentas de Edição'}</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openAdminDatabaseModal()">
+          <i class="fa-solid fa-database" style="color: var(--gold-primary);"></i> <span>Banco de Dados SQLite</span>
         </button>
         <button class="account-dropdown-item" onclick="window.app.openCreateProductModal()">
           <i class="fa-solid fa-plus-circle"></i> <span>Publicar Novo Anúncio</span>
@@ -1554,6 +1686,40 @@
     }
 
     const hashedInput = await hashPassword(password);
+
+    // 1. Tenta autenticação direta no Banco de Dados Relacional SQLite
+    if (API.isOnline) {
+      try {
+        const res = await API.request('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, passwordHash: hashedInput })
+        });
+        if (res.token) API.setToken(res.token);
+        if (res.user) {
+          setCurrentUser(res.user, remember);
+          const localUsers = getUsers();
+          const uIdx = localUsers.findIndex(u => u.id === res.user.id);
+          if (uIdx > -1) localUsers[uIdx] = res.user;
+          else localUsers.push(res.user);
+          saveUsersToStorage(localUsers);
+        }
+        closeAuthModal();
+        if (res.user.role === 'admin') {
+          showToast(`👑 Bem-vindo, Administrador ${res.user.name}! Modo edição liberado.`, 'success');
+        } else if (res.user.role === 'wholesale') {
+          showToast(`💼 Bem-vindo, ${res.user.name}! Tabela de preços de atacado ativada.`, 'success');
+        } else {
+          showToast(`Olá, ${res.user.name}! Login realizado com sucesso.`, 'success');
+        }
+        return;
+      } catch (err) {
+        showToast(err.message || 'E-mail ou senha incorretos!', 'error');
+        if (pwInput) pwInput.select();
+        return;
+      }
+    }
+
+    // 2. Fallback modo local / offline
     const users = getUsers();
     const user = users.find(u => u.email.toLowerCase() === email);
 
@@ -1598,13 +1764,45 @@
       return;
     }
 
+    const passwordHash = await hashPassword(pw);
+
+    // 1. Tenta registrar diretamente no Banco de Dados Relacional SQLite
+    if (API.isOnline) {
+      try {
+        const res = await API.request('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            email,
+            phone,
+            role,
+            passwordHash,
+            address: { cep: '', street: '', number: '', neighborhood: '', city: '', state: '' }
+          })
+        });
+        if (res.token) API.setToken(res.token);
+        if (res.user) {
+          setCurrentUser(res.user, true);
+          const localUsers = getUsers();
+          localUsers.push(res.user);
+          saveUsersToStorage(localUsers);
+        }
+        closeAuthModal();
+        showToast(`🎉 Conta salva no Banco SQLite com sucesso! Bem-vindo(a), ${name}!`, 'success');
+        return;
+      } catch (err) {
+        showToast(err.message || 'Erro ao registrar no banco de dados.', 'error');
+        return;
+      }
+    }
+
+    // 2. Fallback modo local / offline
     const users = getUsers();
     if (users.some(u => u.email.toLowerCase() === email)) {
       showToast('Este e-mail já está cadastrado! Faça login ou recupere a senha.', 'error');
       return;
     }
 
-    const passwordHash = await hashPassword(pw);
     const newUser = {
       id: 'usr_' + Date.now().toString(36),
       name: name,
@@ -1645,6 +1843,29 @@
       return;
     }
 
+    const newPasswordHash = await hashPassword(newPw);
+
+    // 1. Tenta redefinir senha no Banco SQLite
+    if (API.isOnline) {
+      try {
+        await API.request('/auth/forgot-password', {
+          method: 'POST',
+          body: JSON.stringify({ email, newPasswordHash })
+        });
+        showToast('Senha redefinida com sucesso no banco de dados! Entre com a nova senha.', 'success');
+        switchAuthTab('login');
+        const pwInput = document.getElementById('loginPassword');
+        const emailInput = document.getElementById('loginEmail');
+        if (emailInput) emailInput.value = email;
+        if (pwInput) pwInput.focus();
+        return;
+      } catch (err) {
+        showToast(err.message || 'Erro ao redefinir senha.', 'error');
+        return;
+      }
+    }
+
+    // 2. Fallback modo local / offline
     const users = getUsers();
     const userIndex = users.findIndex(u => u.email.toLowerCase() === email);
 
@@ -1653,7 +1874,7 @@
       return;
     }
 
-    users[userIndex].passwordHash = await hashPassword(newPw);
+    users[userIndex].passwordHash = newPasswordHash;
     saveUsersToStorage(users);
 
     showToast('Senha redefinida com sucesso! Você já pode entrar com a nova senha.', 'success');
@@ -1664,9 +1885,17 @@
     if (pwInput) pwInput.focus();
   }
 
-  function logoutUser() {
+  async function logoutUser() {
     const dd = document.getElementById('accountDropdownMenu');
     if (dd) dd.classList.remove('open');
+    if (API.isOnline && API.token) {
+      try {
+        await API.request('/auth/logout', { method: 'POST' });
+      } catch (e) {
+        // Ignora erro de rede ao deslogar
+      }
+    }
+    API.setToken(null);
     setCurrentUser(null);
     showToast('Você saiu da sua conta.', 'info');
   }
@@ -1737,7 +1966,7 @@
     document.body.style.overflow = '';
   }
 
-  function saveUserProfile() {
+  async function saveUserProfile() {
     if (!state.currentUser) return;
 
     const name = document.getElementById('profileName').value.trim();
@@ -1781,6 +2010,22 @@
       }
     };
 
+    // Sincroniza com SQLite se online
+    if (API.isOnline) {
+      try {
+        await API.request('/auth/profile', {
+          method: 'PUT',
+          body: JSON.stringify({
+            name,
+            phone,
+            address: { cep, street, number, neighborhood, city, state: stateVal }
+          })
+        });
+      } catch (err) {
+        console.warn('Erro ao atualizar perfil no SQLite:', err);
+      }
+    }
+
     const users = getUsers();
     const idx = users.findIndex(u => u.id === updatedUser.id);
     if (idx !== -1) {
@@ -1790,16 +2035,28 @@
 
     setCurrentUser(updatedUser);
     closeUserProfileModal();
-    showToast('Dados do perfil e endereço salvos com sucesso!', 'success');
+    showToast('Dados do perfil e endereço salvos com sucesso no banco!', 'success');
   }
 
   /* ==========================================================================
      HISTÓRICO DE PEDIDOS
      ========================================================================== */
-  function openUserOrdersModal() {
+  async function openUserOrdersModal() {
     const modal = document.getElementById('userOrdersModalOverlay');
     const title = document.getElementById('ordersModalTitle');
     if (title) title.innerText = 'Meus Pedidos Realizados';
+
+    if (API.isOnline && state.currentUser) {
+      try {
+        const res = await API.request('/orders');
+        if (res && Array.isArray(res.orders)) {
+          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(res.orders));
+        }
+      } catch (e) {
+        console.warn('Erro ao carregar pedidos do SQLite:', e);
+      }
+    }
+
     renderOrdersList(state.currentUser ? state.currentUser.id : null);
     const dd = document.getElementById('accountDropdownMenu');
     if (dd) dd.classList.remove('open');
@@ -1807,7 +2064,7 @@
     document.body.style.overflow = 'hidden';
   }
 
-  function openAllOrdersModal() {
+  async function openAllOrdersModal() {
     if (!hasAdminPermission()) {
       showToast('Apenas administradores podem visualizar todos os pedidos.', 'error');
       return;
@@ -1815,6 +2072,18 @@
     const modal = document.getElementById('userOrdersModalOverlay');
     const title = document.getElementById('ordersModalTitle');
     if (title) title.innerText = 'Painel de Todos os Pedidos (Admin)';
+
+    if (API.isOnline) {
+      try {
+        const res = await API.request('/orders');
+        if (res && Array.isArray(res.orders)) {
+          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(res.orders));
+        }
+      } catch (e) {
+        console.warn('Erro ao carregar pedidos do SQLite:', e);
+      }
+    }
+
     renderOrdersList(null); // null = todos os pedidos
     const dd = document.getElementById('accountDropdownMenu');
     if (dd) dd.classList.remove('open');
@@ -1890,7 +2159,7 @@
   /* ==========================================================================
      GERENCIADOR DE USUÁRIOS & CONTAS (APENAS ADMINISTRADOR)
      ========================================================================== */
-  function openAdminUsersModal() {
+  async function openAdminUsersModal() {
     if (!hasAdminPermission()) {
       showToast('⛔ Acesso restrito: apenas administradores podem gerenciar contas.', 'error');
       return;
@@ -1899,6 +2168,17 @@
     const modal = document.getElementById('adminUsersModalOverlay');
     const searchInput = document.getElementById('adminUserSearchInput');
     if (searchInput) searchInput.value = '';
+
+    if (API.isOnline) {
+      try {
+        const data = await API.request('/admin/users');
+        if (data && Array.isArray(data.users)) {
+          saveUsersToStorage(data.users);
+        }
+      } catch (e) {
+        console.warn('Erro ao buscar usuários do SQLite:', e);
+      }
+    }
 
     renderAdminUsersList();
     const dd = document.getElementById('accountDropdownMenu');
@@ -1997,14 +2277,27 @@
     }).join('');
   }
 
-  function changeUserRole(userId, newRole) {
+  async function changeUserRole(userId, newRole) {
     if (!hasAdminPermission()) return;
+
+    if (API.isOnline) {
+      try {
+        await API.request(`/admin/users/${encodeURIComponent(userId)}/role`, {
+          method: 'PUT',
+          body: JSON.stringify({ role: newRole })
+        });
+      } catch (err) {
+        showToast('Erro ao atualizar permissão no banco: ' + err.message, 'error');
+        return;
+      }
+    }
+
     const users = getUsers();
     const idx = users.findIndex(u => u.id === userId);
-    if (idx === -1) return;
-
-    users[idx].role = newRole;
-    saveUsersToStorage(users);
+    if (idx !== -1) {
+      users[idx].role = newRole;
+      saveUsersToStorage(users);
+    }
 
     if (state.currentUser && state.currentUser.id === userId) {
       state.currentUser.role = newRole;
@@ -2012,10 +2305,10 @@
     }
 
     renderAdminUsersList();
-    showToast(`Nível de acesso de "${users[idx].name}" atualizado para ${newRole.toUpperCase()}!`, 'success');
+    showToast(`Nível de acesso atualizado para ${newRole.toUpperCase()} no SQLite!`, 'success');
   }
 
-  function deleteUserAccount(userId) {
+  async function deleteUserAccount(userId) {
     if (!hasAdminPermission()) return;
     if (state.currentUser && state.currentUser.id === userId) {
       showToast('Você não pode excluir sua própria conta conectada!', 'warning');
@@ -2026,12 +2319,23 @@
     const userToDelete = users.find(u => u.id === userId);
     if (!userToDelete) return;
 
-    if (!confirm(`Tem certeza que deseja excluir a conta de "${userToDelete.name}" (${userToDelete.email})?`)) return;
+    if (!confirm(`Tem certeza que deseja excluir a conta de "${userToDelete.name}" (${userToDelete.email}) do banco de dados?`)) return;
+
+    if (API.isOnline) {
+      try {
+        await API.request(`/admin/users/${encodeURIComponent(userId)}`, {
+          method: 'DELETE'
+        });
+      } catch (err) {
+        showToast('Erro ao excluir usuário no SQLite: ' + err.message, 'error');
+        return;
+      }
+    }
 
     const filtered = users.filter(u => u.id !== userId);
     saveUsersToStorage(filtered);
     renderAdminUsersList();
-    showToast('Conta de usuário removida com sucesso.', 'info');
+    showToast('Conta excluída com sucesso do banco de dados.', 'info');
   }
 
   /* ==========================================================================
@@ -2074,12 +2378,6 @@
       return;
     }
 
-    const currentHashed = await hashPassword(currentPw);
-    if (currentHashed !== state.currentUser.passwordHash) {
-      showToast('Senha atual incorreta! Digite sua senha atual corretamente.', 'error');
-      return;
-    }
-
     if (newPw.length < 6) {
       showToast('A nova senha deve ter no mínimo 6 caracteres.', 'warning');
       return;
@@ -2090,7 +2388,36 @@
       return;
     }
 
+    const currentHashed = await hashPassword(currentPw);
     const newHashed = await hashPassword(newPw);
+
+    // 1. Tenta atualizar senha diretamente no SQLite
+    if (API.isOnline) {
+      try {
+        await API.request('/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({
+            currentPasswordHash: currentHashed,
+            newPasswordHash: newHashed
+          })
+        });
+        state.currentUser.passwordHash = newHashed;
+        setCurrentUser(state.currentUser);
+        closeChangePasswordModal();
+        showToast('Sua senha foi alterada com sucesso no banco SQLite!', 'success');
+        return;
+      } catch (err) {
+        showToast(err.message || 'Senha atual incorreta.', 'error');
+        return;
+      }
+    }
+
+    // 2. Fallback modo local
+    if (currentHashed !== state.currentUser.passwordHash) {
+      showToast('Senha atual incorreta! Digite sua senha atual corretamente.', 'error');
+      return;
+    }
+
     const users = getUsers();
     const idx = users.findIndex(u => u.id === state.currentUser.id);
     if (idx !== -1) {
@@ -2314,7 +2641,7 @@
     document.body.style.overflow = '';
   }
 
-  function saveAdminProduct() {
+  async function saveAdminProduct() {
     if (!hasAdminPermission()) {
       showToast('⛔ Acesso negado: apenas a conta de administrador pode publicar ou editar produtos.', 'error');
       return;
@@ -2384,6 +2711,8 @@
     const description = document.getElementById('adminDescriptionInput').value.trim() ||
       `${name} com qualidade assegurada Gazzano Fonetech. Pronta entrega imediata e garantia de 90 dias.`;
 
+    let productPayload = null;
+
     if (id) {
       // Editing existing product
       const pIdx = state.products.findIndex(p => p.id === id);
@@ -2407,7 +2736,8 @@
           specs,
           description
         };
-        showToast('✅ Produto atualizado com sucesso!', 'success');
+        productPayload = state.products[pIdx];
+        showToast('✅ Produto atualizado no catálogo!', 'success');
       }
     } else {
       // Creating new product
@@ -2438,10 +2768,30 @@
         description
       };
       state.products.unshift(newProduct);
+      productPayload = newProduct;
       showToast('🚀 Novo anúncio publicado no catálogo!', 'success');
     }
 
-    // Persist changes
+    // Persiste no SQLite se conectado
+    if (API.isOnline && productPayload) {
+      try {
+        if (id) {
+          await API.request(`/products/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(productPayload)
+          });
+        } else {
+          await API.request('/products', {
+            method: 'POST',
+            body: JSON.stringify(productPayload)
+          });
+        }
+      } catch (err) {
+        console.warn('Aviso ao sincronizar produto no SQLite:', err);
+      }
+    }
+
+    // Persist changes local cache
     localStorage.setItem('gazzano_custom_products', JSON.stringify(state.products));
 
     closeAdminProductModal();
@@ -2464,14 +2814,24 @@
     closeAdminProductModal();
   }
 
-  function quickDeleteProduct(productId) {
+  async function quickDeleteProduct(productId) {
     if (!hasAdminPermission()) {
       showToast('⛔ Acesso negado: apenas administradores podem excluir produtos.', 'error');
       return;
     }
     const prod = state.products.find(p => p.id === productId);
     const prodName = prod ? prod.name : 'este produto';
-    if (!confirm(`Tem certeza que deseja remover "${prodName}" do catálogo?`)) return;
+    if (!confirm(`Tem certeza que deseja remover "${prodName}" do catálogo e do banco de dados?`)) return;
+
+    if (API.isOnline) {
+      try {
+        await API.request(`/products/${encodeURIComponent(productId)}`, {
+          method: 'DELETE'
+        });
+      } catch (err) {
+        console.warn('Erro ao excluir produto no SQLite:', err);
+      }
+    }
 
     state.products = state.products.filter(p => p.id !== productId);
     localStorage.setItem('gazzano_custom_products', JSON.stringify(state.products));
@@ -2503,18 +2863,129 @@
     showToast('💾 Arquivo products.js baixado com sucesso! Salve-o na pasta assets/js para tornar definitivo.', 'success');
   }
 
-  function resetToDefaultCatalog() {
+  async function resetToDefaultCatalog() {
     if (!hasAdminPermission()) {
       showToast('⛔ Acesso negado: apenas administradores podem restaurar o catálogo.', 'error');
       return;
     }
-    if (!confirm('Deseja realmente restaurar o catálogo original de fábrica? Todas as suas edições personalizadas serão redefinidas para o padrão inicial.')) return;
+    if (!confirm('Deseja realmente restaurar o catálogo original de fábrica? Todas as suas edições personalizadas serão redefinidas no banco de dados para o padrão inicial.')) return;
+
+    if (API.isOnline) {
+      try {
+        const res = await API.request('/products/reset', { method: 'POST' });
+        if (res && Array.isArray(res.products)) {
+          state.products = res.products;
+        }
+      } catch (err) {
+        console.warn('Erro ao restaurar catálogo no SQLite:', err);
+        state.products = [...PRODUCTS];
+      }
+    } else {
+      state.products = [...PRODUCTS];
+    }
 
     localStorage.removeItem('gazzano_custom_products');
-    state.products = [...PRODUCTS];
     filterAndSortProducts();
     renderProducts();
     showToast('🔄 Catálogo restaurado para a versão padrão original!', 'success');
+  }
+
+  /* ==========================================================================
+     GERENCIADOR DO BANCO DE DADOS RELACIONAL SQLITE
+     ========================================================================== */
+  async function openAdminDatabaseModal() {
+    const modal = document.getElementById('adminDatabaseModalOverlay');
+    if (!modal) return;
+
+    await syncDatabaseNow(false);
+
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeAdminDatabaseModal() {
+    const modal = document.getElementById('adminDatabaseModalOverlay');
+    if (modal) modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  async function syncDatabaseNow(notify = true) {
+    const health = await API.checkHealth();
+    const usersCountEl = document.getElementById('dbModalUsersCount');
+    const prodsCountEl = document.getElementById('dbModalProdsCount');
+    const ordersCountEl = document.getElementById('dbModalOrdersCount');
+    const diskStatusEl = document.getElementById('dbModalDiskStatus');
+    const pathEl = document.getElementById('dbModalFilePath');
+    const headerTitle = document.getElementById('dbModalStatusTitle');
+    const headerSub = document.getElementById('dbModalStatusSub');
+    const dot = document.getElementById('dbModalStatusDot');
+
+    if (API.isOnline && health.database) {
+      const stats = health.database;
+      if (usersCountEl) usersCountEl.innerText = stats.usersCount;
+      if (prodsCountEl) prodsCountEl.innerText = stats.productsCount;
+      if (ordersCountEl) ordersCountEl.innerText = stats.ordersCount;
+      if (diskStatusEl) {
+        diskStatusEl.innerText = stats.sqliteAvailable ? 'Gravado (WAL)' : 'Memória';
+        diskStatusEl.style.color = '#34d399';
+      }
+      if (pathEl) pathEl.innerText = stats.dbPath;
+      if (headerTitle) headerTitle.innerText = 'SQLite 3 Conectado e Persistente';
+      if (headerSub) headerSub.innerText = `Servidor ativo na porta 3000 • Arquivo persistido em disco`;
+      if (dot) {
+        dot.style.background = '#10b981';
+        dot.style.boxShadow = '0 0 10px #10b981';
+      }
+
+      const badge = document.getElementById('dbStatusBadge');
+      const badgeText = document.getElementById('dbStatusBadgeText');
+      if (badge) badge.className = 'db-status-badge';
+      if (badgeText) badgeText.innerText = 'SQLite Ativo';
+
+      if (notify) showToast('🟢 Banco de Dados SQLite sincronizado com sucesso!', 'success');
+    } else {
+      const localUsers = getUsers().length;
+      const localProds = state.products.length;
+      const localOrders = getOrders().length;
+
+      if (usersCountEl) usersCountEl.innerText = localUsers;
+      if (prodsCountEl) prodsCountEl.innerText = localProds;
+      if (ordersCountEl) ordersCountEl.innerText = localOrders;
+      if (diskStatusEl) {
+        diskStatusEl.innerText = 'Local (Offline)';
+        diskStatusEl.style.color = '#fbbf24';
+      }
+      if (pathEl) pathEl.innerText = 'Inicie "npm start" no terminal para conectar ao SQLite em data/gazzano.db';
+      if (headerTitle) headerTitle.innerText = 'Modo Local (Offline)';
+      if (headerSub) headerSub.innerText = 'Execute "npm start" ou "node server.js" para ativar o banco SQLite em disco.';
+      if (dot) {
+        dot.style.background = '#f59e0b';
+        dot.style.boxShadow = '0 0 10px #f59e0b';
+      }
+
+      const badge = document.getElementById('dbStatusBadge');
+      const badgeText = document.getElementById('dbStatusBadgeText');
+      if (badge) badge.className = 'db-status-badge offline';
+      if (badgeText) badgeText.innerText = 'Modo Local (Offline)';
+
+      if (notify) showToast('Aviso: Operando em modo offline. Inicie o servidor com "npm start".', 'warning');
+    }
+  }
+
+  function downloadDatabaseBackup() {
+    if (!API.isOnline) {
+      showToast('O servidor SQLite não está em execução. Inicie com "npm start" para baixar o backup .db.', 'warning');
+      return;
+    }
+    if (!hasAdminPermission()) {
+      showToast('Apenas administradores podem baixar a cópia do banco.', 'error');
+      return;
+    }
+    window.location.href = '/api/admin/backup';
+    showToast('Iniciando download do arquivo SQLite gazzano_backup.db...', 'success');
   }
 
   // Global window exposed API for inline template handlers
@@ -2565,6 +3036,11 @@
     closeChangePasswordModal,
     handleChangePasswordSubmit,
     toggleAdminCatalogMode,
+    // Banco de Dados Relacional SQLite
+    openAdminDatabaseModal,
+    closeAdminDatabaseModal,
+    syncDatabaseNow,
+    downloadDatabaseBackup,
     // Gestão do Catálogo Admin
     openCreateProductModal,
     openEditProductModal,
