@@ -29,7 +29,8 @@
     currentSort: 'featured',
     searchQuery: '',
     isWholesaleMode: false,
-    isAdminActive: sessionStorage.getItem('gazzano_admin_logged') === 'true',
+    currentUser: null,
+    isAdminActive: false,
     adminGalleryImages: [],
     cart: JSON.parse(localStorage.getItem('gazzano_cart')) || [],
     activeCoupon: null,
@@ -85,6 +86,17 @@
      INITIALIZATION
      ========================================================================== */
   function init() {
+    initUsersDatabase();
+    state.currentUser = getCurrentUser();
+    if (state.currentUser && state.currentUser.role === 'admin') {
+      state.isAdminActive = true;
+    } else {
+      state.isAdminActive = false;
+    }
+    if (state.currentUser && state.currentUser.role === 'wholesale') {
+      state.isWholesaleMode = true;
+    }
+    updateAccountUI();
     initAdminState();
     renderProducts();
     updateCartUI();
@@ -232,7 +244,7 @@
               </button>
             </div>
 
-            ${state.isAdminActive ? `
+            ${hasAdminPermission() && state.isAdminActive ? `
               <div class="card-admin-bar">
                 <button class="btn-card-edit" onclick="event.stopPropagation(); window.app.openEditProductModal('${product.id}')">
                   <i class="fa-solid fa-pen-to-square"></i> Editar Anúncio
@@ -672,6 +684,27 @@
       return;
     }
     closeCartDrawer();
+
+    // Preenche automaticamente caso o usuário esteja logado
+    if (state.currentUser) {
+      const nameInput = document.getElementById('checkoutName');
+      const phoneInput = document.getElementById('checkoutPhone');
+      const addressInput = document.getElementById('checkoutAddress');
+      const cityInput = document.getElementById('checkoutCity');
+
+      if (nameInput && !nameInput.value) nameInput.value = state.currentUser.name || '';
+      if (phoneInput && !phoneInput.value) phoneInput.value = state.currentUser.phone || '';
+      if (state.currentUser.address) {
+        const addr = state.currentUser.address;
+        if (addressInput && !addressInput.value) {
+          addressInput.value = [addr.street, addr.number, addr.neighborhood].filter(Boolean).join(', ');
+        }
+        if (cityInput && !cityInput.value) {
+          cityInput.value = [addr.city, addr.state].filter(Boolean).join(' - ');
+        }
+      }
+    }
+
     DOM.checkoutModalOverlay.classList.add('open');
     document.body.style.overflow = 'hidden';
   }
@@ -697,12 +730,23 @@
     }
 
     let subtotal = 0;
-    const itemsText = state.cart.map(item => {
+    const itemsList = state.cart.map(item => {
       const price = state.isWholesaleMode ? item.wholesalePrice : item.price;
       const totalItem = price * item.qty;
       subtotal += totalItem;
-      return `• ${item.qty}x ${item.name} (${item.color}) - ${formatMoney(totalItem)}`;
-    }).join('\n');
+      return {
+        id: item.id,
+        name: item.name,
+        color: item.color,
+        qty: item.qty,
+        unitPrice: price,
+        totalItem: totalItem
+      };
+    });
+
+    const itemsText = itemsList.map(item => 
+      `• ${item.qty}x ${item.name} (${item.color}) - ${formatMoney(item.totalItem)}`
+    ).join('\n');
 
     let discount = 0;
     if (state.activeCoupon && state.activeCoupon.discountPercent) {
@@ -711,9 +755,30 @@
 
     const totalFinal = subtotal - discount + state.shippingCost;
 
+    // Registra o pedido no histórico local
+    const orderId = 'PED-' + Date.now().toString(36).toUpperCase();
+    saveOrderRecord({
+      id: orderId,
+      userId: state.currentUser ? state.currentUser.id : null,
+      userName: name,
+      userEmail: state.currentUser ? state.currentUser.email : '',
+      userPhone: phone,
+      date: new Date().toISOString(),
+      items: itemsList,
+      subtotal: subtotal,
+      discount: discount,
+      shippingCost: state.shippingCost,
+      total: totalFinal,
+      payment: payment,
+      address: `${address} - ${city}`,
+      notes: notes,
+      status: 'Enviado no WhatsApp'
+    });
+
     const fullMessage = 
       `🛍️ *NOVO PEDIDO - GAZZANO FONETECH*\n` +
       `--------------------------------\n` +
+      `🔖 *Código do Pedido:* ${orderId}\n` +
       `👤 *Cliente:* ${name}\n` +
       `📱 *WhatsApp:* ${phone}\n` +
       `📍 *Endereço:* ${address} - ${city}\n` +
@@ -1010,11 +1075,46 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeLightbox();
-        closeAdminPinModal();
+        closeAuthModal();
+        closeUserProfileModal();
+        closeUserOrdersModal();
+        closeAdminUsersModal();
+        closeChangePasswordModal();
         closeAdminProductModal();
         closeProductModal();
         closeCartDrawer();
         closeCheckoutModal();
+        const dd = document.getElementById('accountDropdownMenu');
+        if (dd) dd.classList.remove('open');
+      }
+    });
+
+    // Fechar dropdown de conta ao clicar fora
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('accountMenuWrapper');
+      const dd = document.getElementById('accountDropdownMenu');
+      if (dd && dd.classList.contains('open') && wrapper && !wrapper.contains(e.target)) {
+        dd.classList.remove('open');
+      }
+    });
+
+    // Fechar modais ao clicar no fundo escuro
+    [
+      'authModalOverlay',
+      'userProfileModalOverlay',
+      'userOrdersModalOverlay',
+      'adminUsersModalOverlay',
+      'changePasswordModalOverlay',
+      'adminProductModalOverlay'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('click', (e) => {
+          if (e.target === el) {
+            el.classList.remove('open');
+            document.body.style.overflow = '';
+          }
+        });
       }
     });
   }
@@ -1043,12 +1143,974 @@
   }
 
   /* ==========================================================================
-     PAINEL DO DONO / MODO LOJISTA (ADMIN SYSTEM)
+     SISTEMA COMPLETO DE CONTAS & AUTENTICAÇÃO (GAZZANO AUTH CORE)
+     ========================================================================== */
+  const USERS_STORAGE_KEY = 'gazzano_users_v2';
+  const CURRENT_USER_KEY = 'gazzano_current_user_v2';
+  const ORDERS_STORAGE_KEY = 'gazzano_orders_v2';
+
+  // Hashing seguro de senhas utilizando Web Cryptography API nativa
+  async function hashPassword(plainText) {
+    if (window.crypto && window.crypto.subtle) {
+      const msgBuffer = new TextEncoder().encode(plainText);
+      const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    // Fallback seguro caso subtle crypto não esteja disponível
+    let hash = 0;
+    for (let i = 0; i < plainText.length; i++) {
+      hash = ((hash << 5) - hash) + plainText.charCodeAt(i);
+      hash |= 0;
+    }
+    return 'fallback_' + Math.abs(hash).toString(16);
+  }
+
+  function getUsers() {
+    try {
+      const saved = localStorage.getItem(USERS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Erro ao carregar banco de usuários:', e);
+    }
+    return [];
+  }
+
+  function saveUsersToStorage(usersList) {
+    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersList));
+  }
+
+  function initUsersDatabase() {
+    let users = getUsers();
+    if (users.length === 0) {
+      // Cria a conta do Dono (Admin) e duas contas demonstrativas
+      const defaultHash = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'; // hash SHA-256 de "admin123"
+      users = [
+        {
+          id: 'usr_admin_master',
+          name: 'Administrador Gazzano',
+          email: 'admin@gazzanofonetech.com.br',
+          phone: '(16) 99446-3387',
+          role: 'admin', // Apenas esta conta pode alterar produtos!
+          passwordHash: defaultHash,
+          createdAt: new Date().toISOString(),
+          address: {
+            cep: '14010-000',
+            street: 'Rua General Osório',
+            number: '550',
+            neighborhood: 'Centro',
+            city: 'Ribeirão Preto',
+            state: 'SP'
+          }
+        },
+        {
+          id: 'usr_demo_wholesale',
+          name: 'Carlos Tech Celulares',
+          email: 'lojista@teste.com',
+          phone: '(16) 99888-7777',
+          role: 'wholesale', // Preços atacado
+          passwordHash: defaultHash,
+          createdAt: new Date().toISOString(),
+          address: {
+            cep: '14400-000',
+            street: 'Av. Brasil',
+            number: '1200',
+            neighborhood: 'Vila Nova',
+            city: 'Franca',
+            state: 'SP'
+          }
+        },
+        {
+          id: 'usr_demo_customer',
+          name: 'Mariana Silva',
+          email: 'cliente@teste.com',
+          phone: '(16) 99111-2222',
+          role: 'customer', // Cliente Varejo comum
+          passwordHash: defaultHash,
+          createdAt: new Date().toISOString(),
+          address: {
+            cep: '14085-000',
+            street: 'Rua Florêncio de Abreu',
+            number: '310',
+            neighborhood: 'Centro',
+            city: 'Ribeirão Preto',
+            state: 'SP'
+          }
+        }
+      ];
+      saveUsersToStorage(users);
+    }
+    return users;
+  }
+
+  function getCurrentUser() {
+    try {
+      const userStr = localStorage.getItem(CURRENT_USER_KEY) || sessionStorage.getItem(CURRENT_USER_KEY);
+      if (userStr) return JSON.parse(userStr);
+    } catch (e) {
+      console.warn('Erro ao carregar sessão do usuário:', e);
+    }
+    return null;
+  }
+
+  function setCurrentUser(user, remember = true) {
+    if (user) {
+      const payload = JSON.stringify(user);
+      if (remember) {
+        localStorage.setItem(CURRENT_USER_KEY, payload);
+        sessionStorage.removeItem(CURRENT_USER_KEY);
+      } else {
+        sessionStorage.setItem(CURRENT_USER_KEY, payload);
+        localStorage.removeItem(CURRENT_USER_KEY);
+      }
+    } else {
+      localStorage.removeItem(CURRENT_USER_KEY);
+      sessionStorage.removeItem(CURRENT_USER_KEY);
+    }
+
+    state.currentUser = user;
+    state.isAdminActive = hasAdminPermission();
+    if (user && user.role === 'wholesale') {
+      state.isWholesaleMode = true;
+    }
+
+    updateAccountUI();
+    initAdminState();
+    renderProducts();
+  }
+
+  function hasAdminPermission() {
+    return !!(state.currentUser && state.currentUser.role === 'admin');
+  }
+
+  function getOrders() {
+    try {
+      const saved = localStorage.getItem(ORDERS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Erro ao carregar pedidos:', e);
+    }
+    return [];
+  }
+
+  function saveOrderRecord(order) {
+    const orders = getOrders();
+    orders.unshift(order);
+    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+  }
+
+  // Interface do Usuário no Cabeçalho e Menu
+  function updateAccountUI() {
+    const triggerBtn = document.getElementById('btnAccountNavTrigger');
+    const labelSpan = document.getElementById('accountNavLabel');
+    const dropdownMenu = document.getElementById('accountDropdownMenu');
+    const mobileIcon = document.getElementById('mobileNavAccountIcon');
+    const mobileLabel = document.getElementById('mobileNavAccountLabel');
+    const adminGreeting = document.getElementById('adminBarGreeting');
+
+    if (!triggerBtn || !dropdownMenu) return;
+
+    if (!state.currentUser) {
+      triggerBtn.className = 'btn-account-nav';
+      triggerBtn.innerHTML = '<i class="fa-solid fa-user"></i> <span>Entrar / Conta</span>';
+      if (mobileIcon) {
+        mobileIcon.className = 'fa-solid fa-user';
+        mobileIcon.style.color = '';
+      }
+      if (mobileLabel) mobileLabel.innerText = 'Conta';
+      dropdownMenu.innerHTML = '';
+      dropdownMenu.classList.remove('open');
+      return;
+    }
+
+    const firstName = state.currentUser.name ? state.currentUser.name.split(' ')[0] : 'Usuário';
+    const initials = state.currentUser.name 
+      ? state.currentUser.name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
+      : 'GF';
+
+    if (adminGreeting) {
+      adminGreeting.innerText = `Painel do Administrador (${firstName})`;
+    }
+
+    if (state.currentUser.role === 'admin') {
+      triggerBtn.className = 'btn-account-nav logged-in admin-role';
+      triggerBtn.innerHTML = `
+        <span class="user-avatar-circle"><i class="fa-solid fa-crown" style="font-size: 0.65rem;"></i></span>
+        <span class="user-nav-label">Admin: ${firstName}</span>
+        <i class="fa-solid fa-chevron-down" style="font-size: 0.68rem; opacity: 0.7;"></i>
+      `;
+      if (mobileIcon) {
+        mobileIcon.className = 'fa-solid fa-crown';
+        mobileIcon.style.color = 'var(--gold-primary)';
+      }
+      if (mobileLabel) mobileLabel.innerText = 'Admin';
+
+      dropdownMenu.innerHTML = `
+        <div class="account-dropdown-header">
+          <div class="dropdown-user-name">${state.currentUser.name}</div>
+          <div class="dropdown-user-email">${state.currentUser.email}</div>
+          <span class="user-role-badge badge-role-admin"><i class="fa-solid fa-crown"></i> Super Administrador</span>
+        </div>
+        <button class="account-dropdown-item" onclick="window.app.toggleAdminCatalogMode()">
+          <i class="fa-solid fa-sliders"></i> <span>${state.isAdminActive ? 'Ocultar Ferramentas de Edição' : 'Ativar Ferramentas de Edição'}</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openCreateProductModal()">
+          <i class="fa-solid fa-plus-circle"></i> <span>Publicar Novo Anúncio</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openAdminUsersModal()">
+          <i class="fa-solid fa-users-gear"></i> <span>Gerenciar Usuários & Contas</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openAllOrdersModal()">
+          <i class="fa-solid fa-receipt"></i> <span>Histórico Geral de Pedidos</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.exportProductsFile()">
+          <i class="fa-solid fa-file-code"></i> <span>Exportar Catálogo (products.js)</span>
+        </button>
+        <div class="account-dropdown-divider"></div>
+        <button class="account-dropdown-item" onclick="window.app.openUserProfileModal()">
+          <i class="fa-solid fa-user-gear"></i> <span>Meu Perfil & Endereço</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openChangePasswordModal()">
+          <i class="fa-solid fa-key"></i> <span>Alterar Minha Senha</span>
+        </button>
+        <div class="account-dropdown-divider"></div>
+        <button class="account-dropdown-item danger" onclick="window.app.logoutUser()">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>Sair da Conta</span>
+        </button>
+      `;
+    } else if (state.currentUser.role === 'wholesale') {
+      triggerBtn.className = 'btn-account-nav logged-in wholesale-role';
+      triggerBtn.innerHTML = `
+        <span class="user-avatar-circle" style="background: #3b82f6; color: #fff;">${initials}</span>
+        <span class="user-nav-label">Lojista: ${firstName}</span>
+        <i class="fa-solid fa-chevron-down" style="font-size: 0.68rem; opacity: 0.7;"></i>
+      `;
+      if (mobileIcon) {
+        mobileIcon.className = 'fa-solid fa-boxes-stacked';
+        mobileIcon.style.color = '#60a5fa';
+      }
+      if (mobileLabel) mobileLabel.innerText = firstName;
+
+      dropdownMenu.innerHTML = `
+        <div class="account-dropdown-header">
+          <div class="dropdown-user-name">${state.currentUser.name}</div>
+          <div class="dropdown-user-email">${state.currentUser.email}</div>
+          <span class="user-role-badge badge-role-wholesale"><i class="fa-solid fa-boxes-stacked"></i> Lojista / Atacado</span>
+        </div>
+        <button class="account-dropdown-item" onclick="window.app.openUserOrdersModal()">
+          <i class="fa-solid fa-receipt"></i> <span>Meus Pedidos</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openUserProfileModal()">
+          <i class="fa-solid fa-user-gear"></i> <span>Meu Perfil & Endereço</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openChangePasswordModal()">
+          <i class="fa-solid fa-key"></i> <span>Alterar Senha</span>
+        </button>
+        <div class="account-dropdown-divider"></div>
+        <button class="account-dropdown-item danger" onclick="window.app.logoutUser()">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>Sair da Conta</span>
+        </button>
+      `;
+    } else {
+      triggerBtn.className = 'btn-account-nav logged-in';
+      triggerBtn.innerHTML = `
+        <span class="user-avatar-circle">${initials}</span>
+        <span class="user-nav-label">Olá, ${firstName}</span>
+        <i class="fa-solid fa-chevron-down" style="font-size: 0.68rem; opacity: 0.7;"></i>
+      `;
+      if (mobileIcon) {
+        mobileIcon.className = 'fa-solid fa-user-check';
+        mobileIcon.style.color = '#34d399';
+      }
+      if (mobileLabel) mobileLabel.innerText = firstName;
+
+      dropdownMenu.innerHTML = `
+        <div class="account-dropdown-header">
+          <div class="dropdown-user-name">${state.currentUser.name}</div>
+          <div class="dropdown-user-email">${state.currentUser.email}</div>
+          <span class="user-role-badge badge-role-customer"><i class="fa-solid fa-bag-shopping"></i> Cliente Varejo</span>
+        </div>
+        <button class="account-dropdown-item" onclick="window.app.openUserOrdersModal()">
+          <i class="fa-solid fa-receipt"></i> <span>Meus Pedidos</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openUserProfileModal()">
+          <i class="fa-solid fa-user-gear"></i> <span>Meu Perfil & Endereço</span>
+        </button>
+        <button class="account-dropdown-item" onclick="window.app.openChangePasswordModal()">
+          <i class="fa-solid fa-key"></i> <span>Alterar Senha</span>
+        </button>
+        <div class="account-dropdown-divider"></div>
+        <button class="account-dropdown-item danger" onclick="window.app.logoutUser()">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>Sair da Conta</span>
+        </button>
+      `;
+    }
+  }
+
+  function handleAccountButtonClick() {
+    if (!state.currentUser) {
+      openAuthModal('login');
+    } else {
+      toggleAccountDropdown();
+    }
+  }
+
+  function toggleAccountDropdown() {
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.toggle('open');
+  }
+
+  /* ==========================================================================
+     MODAIS DE AUTENTICAÇÃO (LOGIN, CADASTRO, RECUPERAÇÃO)
+     ========================================================================== */
+  function openAuthModal(tab = 'login') {
+    const modal = document.getElementById('authModalOverlay');
+    if (!modal) return;
+    switchAuthTab(tab);
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeAuthModal() {
+    const modal = document.getElementById('authModalOverlay');
+    if (modal) modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function switchAuthTab(tab) {
+    const tabLogin = document.getElementById('tabBtnLogin');
+    const tabRegister = document.getElementById('tabBtnRegister');
+    const formLogin = document.getElementById('formLogin');
+    const formRegister = document.getElementById('formRegister');
+    const formForgot = document.getElementById('formForgot');
+
+    if (tab === 'login') {
+      if (tabLogin) tabLogin.classList.add('active');
+      if (tabRegister) tabRegister.classList.remove('active');
+      if (formLogin) formLogin.style.display = 'block';
+      if (formRegister) formRegister.style.display = 'none';
+      if (formForgot) formForgot.style.display = 'none';
+      const emailInput = document.getElementById('loginEmail');
+      if (emailInput) setTimeout(() => emailInput.focus(), 150);
+    } else if (tab === 'register') {
+      if (tabLogin) tabLogin.classList.remove('active');
+      if (tabRegister) tabRegister.classList.add('active');
+      if (formLogin) formLogin.style.display = 'none';
+      if (formRegister) formRegister.style.display = 'block';
+      if (formForgot) formForgot.style.display = 'none';
+      const nameInput = document.getElementById('regName');
+      if (nameInput) setTimeout(() => nameInput.focus(), 150);
+    } else if (tab === 'forgot') {
+      if (tabLogin) tabLogin.classList.remove('active');
+      if (tabRegister) tabRegister.classList.remove('active');
+      if (formLogin) formLogin.style.display = 'none';
+      if (formRegister) formRegister.style.display = 'none';
+      if (formForgot) formForgot.style.display = 'block';
+      const forgotEmail = document.getElementById('forgotEmail');
+      if (forgotEmail) setTimeout(() => forgotEmail.focus(), 150);
+    }
+  }
+
+  function selectAccountType(type) {
+    const cardCustomer = document.getElementById('typeCardCustomer');
+    const cardWholesale = document.getElementById('typeCardWholesale');
+    const roleInput = document.getElementById('regRole');
+
+    if (roleInput) roleInput.value = type;
+    if (type === 'wholesale') {
+      if (cardWholesale) cardWholesale.classList.add('active');
+      if (cardCustomer) cardCustomer.classList.remove('active');
+    } else {
+      if (cardCustomer) cardCustomer.classList.add('active');
+      if (cardWholesale) cardWholesale.classList.remove('active');
+    }
+  }
+
+  function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const isPw = input.type === 'password';
+    input.type = isPw ? 'text' : 'password';
+    if (btn) {
+      btn.innerHTML = isPw ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+    }
+  }
+
+  async function handleLoginSubmit() {
+    const emailInput = document.getElementById('loginEmail');
+    const pwInput = document.getElementById('loginPassword');
+    const rememberInput = document.getElementById('loginRememberMe');
+
+    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const password = pwInput ? pwInput.value : '';
+    const remember = rememberInput ? rememberInput.checked : true;
+
+    if (!email || !password) {
+      showToast('Preencha e-mail e senha para entrar.', 'warning');
+      return;
+    }
+
+    const hashedInput = await hashPassword(password);
+    const users = getUsers();
+    const user = users.find(u => u.email.toLowerCase() === email);
+
+    if (!user || user.passwordHash !== hashedInput) {
+      showToast('E-mail ou senha incorretos! Verifique os dados.', 'error');
+      if (pwInput) pwInput.select();
+      return;
+    }
+
+    setCurrentUser(user, remember);
+    closeAuthModal();
+
+    if (user.role === 'admin') {
+      showToast(`👑 Bem-vindo, Administrador ${user.name}! Modo edição liberado.`, 'success');
+    } else if (user.role === 'wholesale') {
+      showToast(`💼 Bem-vindo, ${user.name}! Tabela de preços de atacado ativada.`, 'success');
+    } else {
+      showToast(`Olá, ${user.name}! Login realizado com sucesso.`, 'success');
+    }
+  }
+
+  async function handleRegisterSubmit() {
+    const name = document.getElementById('regName').value.trim();
+    const email = document.getElementById('regEmail').value.trim().toLowerCase();
+    const phone = document.getElementById('regPhone').value.trim();
+    const role = document.getElementById('regRole').value || 'customer';
+    const pw = document.getElementById('regPassword').value;
+    const pwConfirm = document.getElementById('regPasswordConfirm').value;
+
+    if (!name || !email || !phone || !pw) {
+      showToast('Preencha todos os campos obrigatórios.', 'warning');
+      return;
+    }
+
+    if (pw.length < 6) {
+      showToast('A senha deve conter no mínimo 6 caracteres.', 'warning');
+      return;
+    }
+
+    if (pw !== pwConfirm) {
+      showToast('As senhas não coincidem. Digite novamente.', 'error');
+      return;
+    }
+
+    const users = getUsers();
+    if (users.some(u => u.email.toLowerCase() === email)) {
+      showToast('Este e-mail já está cadastrado! Faça login ou recupere a senha.', 'error');
+      return;
+    }
+
+    const passwordHash = await hashPassword(pw);
+    const newUser = {
+      id: 'usr_' + Date.now().toString(36),
+      name: name,
+      email: email,
+      phone: phone,
+      role: role,
+      passwordHash: passwordHash,
+      createdAt: new Date().toISOString(),
+      address: {
+        cep: '',
+        street: '',
+        number: '',
+        neighborhood: '',
+        city: '',
+        state: ''
+      }
+    };
+
+    users.push(newUser);
+    saveUsersToStorage(users);
+    setCurrentUser(newUser, true);
+    closeAuthModal();
+
+    showToast(`🎉 Conta criada com sucesso! Bem-vindo à Gazzano, ${name}!`, 'success');
+  }
+
+  async function handleForgotSubmit() {
+    const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
+    const newPw = document.getElementById('forgotNewPassword').value;
+
+    if (!email || !newPw) {
+      showToast('Preencha seu e-mail e a nova senha.', 'warning');
+      return;
+    }
+
+    if (newPw.length < 6) {
+      showToast('A nova senha deve ter no mínimo 6 caracteres.', 'warning');
+      return;
+    }
+
+    const users = getUsers();
+    const userIndex = users.findIndex(u => u.email.toLowerCase() === email);
+
+    if (userIndex === -1) {
+      showToast('E-mail não encontrado no sistema.', 'error');
+      return;
+    }
+
+    users[userIndex].passwordHash = await hashPassword(newPw);
+    saveUsersToStorage(users);
+
+    showToast('Senha redefinida com sucesso! Você já pode entrar com a nova senha.', 'success');
+    switchAuthTab('login');
+    const pwInput = document.getElementById('loginPassword');
+    const emailInput = document.getElementById('loginEmail');
+    if (emailInput) emailInput.value = email;
+    if (pwInput) pwInput.focus();
+  }
+
+  function logoutUser() {
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+    setCurrentUser(null);
+    showToast('Você saiu da sua conta.', 'info');
+  }
+
+  /* ==========================================================================
+     PERFIL E ENDEREÇO DE ENTREGA
+     ========================================================================== */
+  function openUserProfileModal() {
+    if (!state.currentUser) {
+      openAuthModal('login');
+      return;
+    }
+
+    const modal = document.getElementById('userProfileModalOverlay');
+    const avatar = document.getElementById('profileAvatarCircle');
+    const nameDisplay = document.getElementById('profileGreetingName');
+    const emailDisplay = document.getElementById('profileEmailDisplay');
+    const roleBadge = document.getElementById('profileRoleBadge');
+
+    const nameInput = document.getElementById('profileName');
+    const phoneInput = document.getElementById('profilePhone');
+    const cepInput = document.getElementById('profileCep');
+    const cityStateInput = document.getElementById('profileCityState');
+    const streetInput = document.getElementById('profileStreet');
+    const numberInput = document.getElementById('profileNumber');
+    const neighborhoodInput = document.getElementById('profileNeighborhood');
+
+    const u = state.currentUser;
+    const initials = u.name ? u.name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() : 'GF';
+
+    if (avatar) avatar.innerText = initials;
+    if (nameDisplay) nameDisplay.innerText = u.name;
+    if (emailDisplay) emailDisplay.innerText = u.email;
+
+    if (roleBadge) {
+      if (u.role === 'admin') {
+        roleBadge.className = 'user-role-badge badge-role-admin';
+        roleBadge.innerText = 'Administrador';
+      } else if (u.role === 'wholesale') {
+        roleBadge.className = 'user-role-badge badge-role-wholesale';
+        roleBadge.innerText = 'Lojista Atacado';
+      } else {
+        roleBadge.className = 'user-role-badge badge-role-customer';
+        roleBadge.innerText = 'Cliente Varejo';
+      }
+    }
+
+    if (nameInput) nameInput.value = u.name || '';
+    if (phoneInput) phoneInput.value = u.phone || '';
+
+    const addr = u.address || {};
+    if (cepInput) cepInput.value = addr.cep || '';
+    if (cityStateInput) cityStateInput.value = [addr.city, addr.state].filter(Boolean).join(' / ') || '';
+    if (streetInput) streetInput.value = addr.street || '';
+    if (numberInput) numberInput.value = addr.number || '';
+    if (neighborhoodInput) neighborhoodInput.value = addr.neighborhood || '';
+
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+
+    if (modal) modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeUserProfileModal() {
+    const modal = document.getElementById('userProfileModalOverlay');
+    if (modal) modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function saveUserProfile() {
+    if (!state.currentUser) return;
+
+    const name = document.getElementById('profileName').value.trim();
+    const phone = document.getElementById('profilePhone').value.trim();
+    const cep = document.getElementById('profileCep').value.trim();
+    const cityState = document.getElementById('profileCityState').value.trim();
+    const street = document.getElementById('profileStreet').value.trim();
+    const number = document.getElementById('profileNumber').value.trim();
+    const neighborhood = document.getElementById('profileNeighborhood').value.trim();
+
+    if (!name || !phone) {
+      showToast('Nome e telefone são obrigatórios.', 'warning');
+      return;
+    }
+
+    let city = '';
+    let stateVal = '';
+    if (cityState.includes('/')) {
+      const parts = cityState.split('/');
+      city = parts[0].trim();
+      stateVal = parts[1].trim();
+    } else if (cityState.includes('-')) {
+      const parts = cityState.split('-');
+      city = parts[0].trim();
+      stateVal = parts[1].trim();
+    } else {
+      city = cityState;
+    }
+
+    const updatedUser = {
+      ...state.currentUser,
+      name: name,
+      phone: phone,
+      address: {
+        cep: cep,
+        street: street,
+        number: number,
+        neighborhood: neighborhood,
+        city: city,
+        state: stateVal
+      }
+    };
+
+    const users = getUsers();
+    const idx = users.findIndex(u => u.id === updatedUser.id);
+    if (idx !== -1) {
+      users[idx] = updatedUser;
+      saveUsersToStorage(users);
+    }
+
+    setCurrentUser(updatedUser);
+    closeUserProfileModal();
+    showToast('Dados do perfil e endereço salvos com sucesso!', 'success');
+  }
+
+  /* ==========================================================================
+     HISTÓRICO DE PEDIDOS
+     ========================================================================== */
+  function openUserOrdersModal() {
+    const modal = document.getElementById('userOrdersModalOverlay');
+    const title = document.getElementById('ordersModalTitle');
+    if (title) title.innerText = 'Meus Pedidos Realizados';
+    renderOrdersList(state.currentUser ? state.currentUser.id : null);
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+    if (modal) modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function openAllOrdersModal() {
+    if (!hasAdminPermission()) {
+      showToast('Apenas administradores podem visualizar todos os pedidos.', 'error');
+      return;
+    }
+    const modal = document.getElementById('userOrdersModalOverlay');
+    const title = document.getElementById('ordersModalTitle');
+    if (title) title.innerText = 'Painel de Todos os Pedidos (Admin)';
+    renderOrdersList(null); // null = todos os pedidos
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+    if (modal) modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeUserOrdersModal() {
+    const modal = document.getElementById('userOrdersModalOverlay');
+    if (modal) modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function renderOrdersList(filterUserId) {
+    const container = document.getElementById('ordersListContainer');
+    if (!container) return;
+
+    let orders = getOrders();
+    if (filterUserId) {
+      orders = orders.filter(o => o.userId === filterUserId);
+    }
+
+    if (orders.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+          <i class="fa-solid fa-receipt" style="font-size: 2.5rem; opacity: 0.4; margin-bottom: 0.8rem;"></i>
+          <h4 style="color: #fff; font-size: 1.1rem; margin-bottom: 0.3rem;">Nenhum pedido registrado ainda</h4>
+          <p style="font-size: 0.82rem;">Adicione produtos ao carrinho e conclua a compra para visualizar seu histórico.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = orders.map(o => {
+      const dateFormatted = new Date(o.date).toLocaleString('pt-BR');
+      const itemsListHtml = (o.items || []).map(i => `
+        <div>• <strong>${i.qty}x</strong> ${i.name} (${i.color}) - ${formatMoney(i.totalItem || (i.price * i.qty))}</div>
+      `).join('');
+
+      return `
+        <div class="order-card">
+          <div class="order-card-header">
+            <div>
+              <span class="order-id-tag">${o.id}</span>
+              <span class="order-date-tag" style="margin-left: 0.5rem;"><i class="fa-regular fa-clock"></i> ${dateFormatted}</span>
+            </div>
+            <span class="user-role-badge badge-role-admin" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.4);">
+              <i class="fa-brands fa-whatsapp"></i> ${o.status || 'Enviado no WhatsApp'}
+            </span>
+          </div>
+
+          <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+            👤 <strong>${o.userName}</strong> | 📱 ${o.userPhone} | 📍 ${o.address}
+          </div>
+
+          <div class="order-items-list">
+            ${itemsListHtml}
+          </div>
+
+          <div class="order-card-footer">
+            <span style="font-size: 0.78rem; color: var(--text-muted);">
+              Pagamento: <strong>${o.payment}</strong>
+            </span>
+            <div class="order-total-price">
+              Total: ${formatMoney(o.total)}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* ==========================================================================
+     GERENCIADOR DE USUÁRIOS & CONTAS (APENAS ADMINISTRADOR)
+     ========================================================================== */
+  function openAdminUsersModal() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso restrito: apenas administradores podem gerenciar contas.', 'error');
+      return;
+    }
+
+    const modal = document.getElementById('adminUsersModalOverlay');
+    const searchInput = document.getElementById('adminUserSearchInput');
+    if (searchInput) searchInput.value = '';
+
+    renderAdminUsersList();
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+    if (modal) modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeAdminUsersModal() {
+    const modal = document.getElementById('adminUsersModalOverlay');
+    if (modal) modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function filterAdminUsersList() {
+    const q = (document.getElementById('adminUserSearchInput').value || '').trim().toLowerCase();
+    renderAdminUsersList(q);
+  }
+
+  function renderAdminUsersList(query = '') {
+    const container = document.getElementById('adminUsersListContainer');
+    if (!container) return;
+
+    let users = getUsers();
+    if (query) {
+      users = users.filter(u => 
+        (u.name && u.name.toLowerCase().includes(query)) ||
+        (u.email && u.email.toLowerCase().includes(query)) ||
+        (u.phone && u.phone.includes(query))
+      );
+    }
+
+    if (users.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+          Nenhum usuário encontrado para esta busca.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = users.map(u => {
+      const isSelf = state.currentUser && state.currentUser.id === u.id;
+      const initials = u.name ? u.name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() : 'GF';
+      const createdDate = new Date(u.createdAt).toLocaleDateString('pt-BR');
+
+      let badgeHtml = '';
+      if (u.role === 'admin') {
+        badgeHtml = '<span class="user-role-badge badge-role-admin"><i class="fa-solid fa-crown"></i> Admin</span>';
+      } else if (u.role === 'wholesale') {
+        badgeHtml = '<span class="user-role-badge badge-role-wholesale"><i class="fa-solid fa-boxes-stacked"></i> Lojista Atacado</span>';
+      } else {
+        badgeHtml = '<span class="user-role-badge badge-role-customer"><i class="fa-solid fa-user"></i> Cliente Varejo</span>';
+      }
+
+      return `
+        <div class="user-item-card">
+          <div class="user-item-info">
+            <div class="user-avatar-circle" style="width: 40px; height: 40px; font-size: 0.95rem;">${initials}</div>
+            <div class="user-item-details">
+              <div style="font-weight: 800; color: #fff; font-size: 0.92rem;">
+                ${u.name} ${isSelf ? '<span style="color: var(--gold-primary); font-size: 0.75rem;">(Sua conta)</span>' : ''}
+              </div>
+              <div style="font-size: 0.76rem; color: var(--text-muted);">${u.email} • ${u.phone}</div>
+              <div style="display: flex; gap: 0.5rem; align-items: center; margin-top: 4px;">
+                ${badgeHtml}
+                <span style="font-size: 0.7rem; color: var(--text-muted);">Desde ${createdDate}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="user-item-actions">
+            ${u.role !== 'admin' ? `
+              <button class="btn-role-action" onclick="window.app.changeUserRole('${u.id}', 'admin')" title="Dar permissão de administrador">
+                <i class="fa-solid fa-crown" style="color: var(--gold-primary);"></i> Tornar Admin
+              </button>
+            ` : ''}
+            ${u.role !== 'wholesale' ? `
+              <button class="btn-role-action" onclick="window.app.changeUserRole('${u.id}', 'wholesale')" title="Ativar preços de atacado">
+                <i class="fa-solid fa-boxes-stacked" style="color: #60a5fa;"></i> Mudar para Lojista
+              </button>
+            ` : ''}
+            ${u.role !== 'customer' ? `
+              <button class="btn-role-action" onclick="window.app.changeUserRole('${u.id}', 'customer')" title="Reverter para cliente comum">
+                <i class="fa-solid fa-user" style="color: #34d399;"></i> Mudar para Varejo
+              </button>
+            ` : ''}
+            ${!isSelf ? `
+              <button class="btn-role-action danger" onclick="window.app.deleteUserAccount('${u.id}')" title="Excluir usuário">
+                <i class="fa-solid fa-trash-can"></i> Excluir
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function changeUserRole(userId, newRole) {
+    if (!hasAdminPermission()) return;
+    const users = getUsers();
+    const idx = users.findIndex(u => u.id === userId);
+    if (idx === -1) return;
+
+    users[idx].role = newRole;
+    saveUsersToStorage(users);
+
+    if (state.currentUser && state.currentUser.id === userId) {
+      state.currentUser.role = newRole;
+      setCurrentUser(state.currentUser);
+    }
+
+    renderAdminUsersList();
+    showToast(`Nível de acesso de "${users[idx].name}" atualizado para ${newRole.toUpperCase()}!`, 'success');
+  }
+
+  function deleteUserAccount(userId) {
+    if (!hasAdminPermission()) return;
+    if (state.currentUser && state.currentUser.id === userId) {
+      showToast('Você não pode excluir sua própria conta conectada!', 'warning');
+      return;
+    }
+
+    const users = getUsers();
+    const userToDelete = users.find(u => u.id === userId);
+    if (!userToDelete) return;
+
+    if (!confirm(`Tem certeza que deseja excluir a conta de "${userToDelete.name}" (${userToDelete.email})?`)) return;
+
+    const filtered = users.filter(u => u.id !== userId);
+    saveUsersToStorage(filtered);
+    renderAdminUsersList();
+    showToast('Conta de usuário removida com sucesso.', 'info');
+  }
+
+  /* ==========================================================================
+     ALTERAÇÃO DE SENHA
+     ========================================================================== */
+  function openChangePasswordModal() {
+    if (!state.currentUser) {
+      openAuthModal('login');
+      return;
+    }
+    const modal = document.getElementById('changePasswordModalOverlay');
+    const fCurrent = document.getElementById('currentPassword');
+    const fNew = document.getElementById('newPassword');
+    const fConfirm = document.getElementById('newPasswordConfirm');
+    if (fCurrent) fCurrent.value = '';
+    if (fNew) fNew.value = '';
+    if (fConfirm) fConfirm.value = '';
+
+    const dd = document.getElementById('accountDropdownMenu');
+    if (dd) dd.classList.remove('open');
+    if (modal) modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeChangePasswordModal() {
+    const modal = document.getElementById('changePasswordModalOverlay');
+    if (modal) modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  async function handleChangePasswordSubmit() {
+    if (!state.currentUser) return;
+
+    const currentPw = document.getElementById('currentPassword').value;
+    const newPw = document.getElementById('newPassword').value;
+    const newPwConfirm = document.getElementById('newPasswordConfirm').value;
+
+    if (!currentPw || !newPw) {
+      showToast('Preencha todos os campos.', 'warning');
+      return;
+    }
+
+    const currentHashed = await hashPassword(currentPw);
+    if (currentHashed !== state.currentUser.passwordHash) {
+      showToast('Senha atual incorreta! Digite sua senha atual corretamente.', 'error');
+      return;
+    }
+
+    if (newPw.length < 6) {
+      showToast('A nova senha deve ter no mínimo 6 caracteres.', 'warning');
+      return;
+    }
+
+    if (newPw !== newPwConfirm) {
+      showToast('A confirmação da nova senha não coincide.', 'error');
+      return;
+    }
+
+    const newHashed = await hashPassword(newPw);
+    const users = getUsers();
+    const idx = users.findIndex(u => u.id === state.currentUser.id);
+    if (idx !== -1) {
+      users[idx].passwordHash = newHashed;
+      saveUsersToStorage(users);
+    }
+
+    state.currentUser.passwordHash = newHashed;
+    setCurrentUser(state.currentUser);
+    closeChangePasswordModal();
+    showToast('Sua senha foi alterada com sucesso!', 'success');
+  }
+
+  /* ==========================================================================
+     PAINEL ADMINISTRATIVO & MODO EDIÇÃO
      ========================================================================== */
   function initAdminState() {
     const adminBar = document.getElementById('adminTopBar');
     if (adminBar) {
-      if (state.isAdminActive) {
+      if (hasAdminPermission() && state.isAdminActive) {
         adminBar.classList.add('active');
         document.body.classList.add('admin-mode-active');
       } else {
@@ -1058,56 +2120,19 @@
     }
   }
 
-  function toggleAdminMode() {
-    if (state.isAdminActive) {
-      showToast('👑 Você já está no Modo Lojista! Use a barra dourada no topo ou os botões de edição nos produtos.', 'info');
-    } else {
-      openAdminPinModal();
+  function toggleAdminCatalogMode() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Apenas a conta de administrador pode ativar as ferramentas de edição.', 'error');
+      return;
     }
-  }
-
-  function openAdminPinModal() {
-    const modal = document.getElementById('adminPinModalOverlay');
-    const input = document.getElementById('adminPinInput');
-    if (modal) {
-      modal.classList.add('open');
-      if (input) {
-        input.value = '';
-        setTimeout(() => input.focus(), 150);
-      }
-    }
-  }
-
-  function closeAdminPinModal() {
-    const modal = document.getElementById('adminPinModalOverlay');
-    if (modal) modal.classList.remove('open');
-  }
-
-  function verifyAdminPin() {
-    const input = document.getElementById('adminPinInput');
-    if (!input) return;
-    const pin = input.value.trim();
-    const correctPin = localStorage.getItem('gazzano_admin_pin') || '1234';
-
-    if (pin === correctPin) {
-      state.isAdminActive = true;
-      sessionStorage.setItem('gazzano_admin_logged', 'true');
-      initAdminState();
-      closeAdminPinModal();
-      renderProducts();
-      showToast('👑 Modo Lojista Ativado! Você pode editar produtos e publicar novos anúncios.', 'success');
-    } else {
-      showToast('Senha incorreta! Dica: a senha padrão inicial é 1234.', 'error');
-      input.select();
-    }
-  }
-
-  function logoutAdmin() {
-    state.isAdminActive = false;
-    sessionStorage.removeItem('gazzano_admin_logged');
+    state.isAdminActive = !state.isAdminActive;
     initAdminState();
     renderProducts();
-    showToast('Você saiu do Modo Lojista.', 'info');
+    updateAccountUI();
+    showToast(
+      state.isAdminActive ? '👑 Ferramentas de edição do catálogo ativadas!' : 'Modo edição ocultado.',
+      state.isAdminActive ? 'success' : 'info'
+    );
   }
 
   function autoUpdateAdminInstallments() {
@@ -1197,6 +2222,12 @@
   }
 
   function openCreateProductModal() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso restrito: faça login com uma conta de administrador para publicar produtos.', 'error');
+      openAuthModal('login');
+      return;
+    }
+
     document.getElementById('adminProdId').value = '';
     document.getElementById('adminModalMainTitle').innerText = 'Publicar Novo Anúncio no Catálogo';
     document.getElementById('adminBtnSubmitText').innerText = 'Publicar Anúncio Agora';
@@ -1225,6 +2256,12 @@
   }
 
   function openEditProductModal(productId) {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso restrito: faça login com uma conta de administrador para editar produtos.', 'error');
+      openAuthModal('login');
+      return;
+    }
+
     const prod = state.products.find(p => p.id === productId);
     if (!prod) {
       showToast('Produto não encontrado', 'error');
@@ -1278,6 +2315,10 @@
   }
 
   function saveAdminProduct() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso negado: apenas a conta de administrador pode publicar ou editar produtos.', 'error');
+      return;
+    }
     const id = document.getElementById('adminProdId').value.trim();
     const name = document.getElementById('adminProdName').value.trim();
     const subtitle = document.getElementById('adminProdSubtitle').value.trim();
@@ -1413,6 +2454,10 @@
   }
 
   function deleteAdminProduct() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso negado: apenas administradores podem excluir produtos.', 'error');
+      return;
+    }
     const id = document.getElementById('adminProdId').value;
     if (!id) return;
     quickDeleteProduct(id);
@@ -1420,6 +2465,10 @@
   }
 
   function quickDeleteProduct(productId) {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso negado: apenas administradores podem excluir produtos.', 'error');
+      return;
+    }
     const prod = state.products.find(p => p.id === productId);
     const prodName = prod ? prod.name : 'este produto';
     if (!confirm(`Tem certeza que deseja remover "${prodName}" do catálogo?`)) return;
@@ -1432,6 +2481,10 @@
   }
 
   function exportProductsFile() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso negado: apenas administradores podem exportar o catálogo.', 'error');
+      return;
+    }
     const fileHeader = `/**\n * GAZZANO FONETECH - Catálogo Oficial de Produtos\n * Atualizado pelo Painel do Dono em: ${new Date().toLocaleString('pt-BR')}\n * WhatsApp Oficial: (16) 99446-3387\n */\n\nconst PRODUCTS = `;
     const jsonStr = JSON.stringify(state.products, null, 2);
     const fileFooter = `;\n\nif (typeof module !== 'undefined') {\n  module.exports = { PRODUCTS };\n}\n`;
@@ -1451,6 +2504,10 @@
   }
 
   function resetToDefaultCatalog() {
+    if (!hasAdminPermission()) {
+      showToast('⛔ Acesso negado: apenas administradores podem restaurar o catálogo.', 'error');
+      return;
+    }
     if (!confirm('Deseja realmente restaurar o catálogo original de fábrica? Todas as suas edições personalizadas serão redefinidas para o padrão inicial.')) return;
 
     localStorage.removeItem('gazzano_custom_products');
@@ -1478,14 +2535,37 @@
     closeCartDrawer,
     openCheckoutModal,
     closeCheckoutModal,
-    // Lightbox & Admin Management
+    // Lightbox
     openLightbox,
     closeLightbox,
-    toggleAdminMode,
-    openAdminPinModal,
-    closeAdminPinModal,
-    verifyAdminPin,
-    logoutAdmin,
+    // Sistema Completo de Contas & Auth
+    handleAccountButtonClick,
+    toggleAccountDropdown,
+    openAuthModal,
+    closeAuthModal,
+    switchAuthTab,
+    selectAccountType,
+    togglePasswordVisibility,
+    handleLoginSubmit,
+    handleRegisterSubmit,
+    handleForgotSubmit,
+    logoutUser,
+    openUserProfileModal,
+    closeUserProfileModal,
+    saveUserProfile,
+    openUserOrdersModal,
+    openAllOrdersModal,
+    closeUserOrdersModal,
+    openAdminUsersModal,
+    closeAdminUsersModal,
+    filterAdminUsersList,
+    changeUserRole,
+    deleteUserAccount,
+    openChangePasswordModal,
+    closeChangePasswordModal,
+    handleChangePasswordSubmit,
+    toggleAdminCatalogMode,
+    // Gestão do Catálogo Admin
     openCreateProductModal,
     openEditProductModal,
     closeAdminProductModal,

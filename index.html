@@ -34,23 +34,29 @@
   <!-- ==========================================================================
        PAINEL DE GESTÃO DO DONO (MODO LOJISTA ATIVO)
        ========================================================================== -->
-  <aside id="adminTopBar" class="admin-top-bar" aria-label="Barra do Lojista">
+  <aside id="adminTopBar" class="admin-top-bar" aria-label="Barra Administrativa">
     <div class="admin-bar-title">
-      <span class="badge-crown"><i class="fa-solid fa-crown"></i> DONO DO SITE</span>
-      <span>Painel Administrativo Gazzano</span>
+      <span class="badge-crown"><i class="fa-solid fa-crown"></i> ADMIN GAZZANO</span>
+      <span id="adminBarGreeting">Painel Administrativo</span>
     </div>
     <div class="admin-bar-actions">
       <button class="btn-admin-nav btn-publish-ad" onclick="window.app.openCreateProductModal()">
-        <i class="fa-solid fa-plus-circle"></i> Publicar Novo Anúncio
+        <i class="fa-solid fa-plus-circle"></i> Publicar Anúncio
+      </button>
+      <button class="btn-admin-nav" onclick="window.app.openAdminUsersModal()" title="Gerenciar todas as contas e permissões">
+        <i class="fa-solid fa-users-gear"></i> Usuários & Contas
+      </button>
+      <button class="btn-admin-nav" onclick="window.app.openAllOrdersModal()" title="Histórico de todos os pedidos">
+        <i class="fa-solid fa-receipt"></i> Pedidos Gerais
       </button>
       <button class="btn-admin-nav" onclick="window.app.exportProductsFile()" title="Baixar arquivo products.js atualizado">
-        <i class="fa-solid fa-file-code"></i> Exportar products.js
+        <i class="fa-solid fa-file-code"></i> Exportar Catálogo
       </button>
       <button class="btn-admin-nav" onclick="window.app.resetToDefaultCatalog()" title="Restaurar catálogo original de fábrica">
         <i class="fa-solid fa-rotate-left"></i> Restaurar Catálogo
       </button>
-      <button class="btn-admin-nav btn-logout-admin" onclick="window.app.logoutAdmin()" title="Sair do modo edição">
-        <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair do Painel
+      <button class="btn-admin-nav btn-logout-admin" onclick="window.app.toggleAdminCatalogMode()" title="Ocultar ferramentas de edição">
+        <i class="fa-solid fa-eye-slash"></i> Ocultar Edição
       </button>
     </div>
   </aside>
@@ -110,11 +116,16 @@
             <div id="modeAtacado" class="mode-pill-option">Atacado</div>
           </div>
 
-          <!-- Admin / Dono Access Button -->
-          <button id="btnAdminAccess" class="btn-admin-access" onclick="window.app.toggleAdminMode()" title="Painel do Dono / Editar Preços e Fotos / Publicar Anúncio">
-            <i class="fa-solid fa-crown" style="color: var(--gold-primary);"></i>
-            <span>Área do Dono</span>
-          </button>
+          <!-- Sistema de Contas / Menu do Usuário -->
+          <div class="account-menu-wrapper" id="accountMenuWrapper">
+            <button id="btnAccountNavTrigger" class="btn-account-nav" onclick="window.app.handleAccountButtonClick()" title="Acessar sua conta ou entrar no painel">
+              <i class="fa-solid fa-user"></i>
+              <span id="accountNavLabel">Minha Conta</span>
+            </button>
+            <div id="accountDropdownMenu" class="account-dropdown-menu">
+              <!-- Renderizado dinamicamente via app.js -->
+            </div>
+          </div>
 
           <!-- Cart Button -->
           <button id="btnOpenCart" class="btn-header-cart" aria-label="Abrir Carrinho">
@@ -458,8 +469,8 @@
         <div style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap;">
           <span><i class="fa-solid fa-lock" style="color: var(--whatsapp-green);"></i> Compra 100% Segura</span>
           <span><i class="fa-brands fa-pix" style="color: var(--whatsapp-green);"></i> PIX Instantâneo</span>
-          <button onclick="window.app.toggleAdminMode()" class="footer-admin-link" title="Acessar Modo Lojista / Editar Produtos">
-            <i class="fa-solid fa-crown" style="color: var(--gold-primary);"></i> Painel do Dono
+          <button onclick="window.app.handleAccountButtonClick()" class="footer-admin-link" title="Acessar Minha Conta / Painel Administrativo">
+            <i class="fa-solid fa-user-shield" style="color: var(--gold-primary);"></i> Minha Conta / Painel
           </button>
         </div>
       </div>
@@ -482,6 +493,10 @@
       <i class="fa-solid fa-bag-shopping"></i>
       <span>Carrinho</span>
       <span class="mobile-cart-badge" id="mobileCartCountBadge">0</span>
+    </button>
+    <button class="mobile-nav-btn" onclick="window.app.handleAccountButtonClick()" id="btnMobileNavAccount">
+      <i class="fa-solid fa-user" id="mobileNavAccountIcon"></i>
+      <span id="mobileNavAccountLabel">Conta</span>
     </button>
     <a href="https://wa.me/5516994463387" target="_blank" class="mobile-nav-btn zap-btn">
       <i class="fa-brands fa-whatsapp"></i>
@@ -635,34 +650,349 @@
   </div>
 
   <!-- ==========================================================================
-       MODAL DE AUTENTICAÇÃO DO LOJISTA (SENHA / PIN)
+       MODAL DE AUTENTICAÇÃO (LOGIN / CADASTRO / RECUPERAÇÃO DE CONTA)
        ========================================================================== -->
-  <div id="adminPinModalOverlay" class="modal-overlay">
-    <div class="checkout-modal-dialog" style="max-width: 420px; text-align: center;">
-      <button class="btn-modal-close" onclick="window.app.closeAdminPinModal()" aria-label="Fechar">
+  <div id="authModalOverlay" class="modal-overlay">
+    <div class="auth-modal-dialog">
+      <button class="btn-modal-close" onclick="window.app.closeAuthModal()" aria-label="Fechar">
         <i class="fa-solid fa-xmark"></i>
       </button>
-      
-      <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(234, 179, 8, 0.15); border: 2px solid var(--gold-primary); display: flex; align-items: center; justify-content: center; margin: 0.5rem auto 1rem auto;">
-        <i class="fa-solid fa-crown" style="font-size: 1.6rem; color: var(--gold-primary);"></i>
+
+      <!-- Abas de Navegação -->
+      <div class="auth-tabs">
+        <button class="auth-tab-btn active" id="tabBtnLogin" onclick="window.app.switchAuthTab('login')">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i> Entrar
+        </button>
+        <button class="auth-tab-btn" id="tabBtnRegister" onclick="window.app.switchAuthTab('register')">
+          <i class="fa-solid fa-user-plus"></i> Criar Conta
+        </button>
       </div>
 
-      <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 0.3rem;">Painel do Dono</h3>
-      <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
-        Digite a senha de administrador para gerenciar preços, fotos e publicar novos anúncios.
-      </p>
+      <!-- FORMULÁRIO DE LOGIN -->
+      <form id="formLogin" onsubmit="event.preventDefault(); window.app.handleLoginSubmit();" style="display: block;">
+        <div style="text-align: center; margin-bottom: 1.25rem;">
+          <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Bem-vindo à Gazzano</h3>
+          <p style="font-size: 0.8rem; color: var(--text-secondary);">Acesse sua conta para compras ou gestão administrativa.</p>
+        </div>
 
-      <form id="adminPinForm" onsubmit="event.preventDefault(); window.app.verifyAdminPin();">
-        <div class="form-group" style="text-align: left;">
-          <label for="adminPinInput" class="form-label">Senha de Acesso</label>
-          <input type="password" id="adminPinInput" class="form-control" placeholder="Digite a senha..." style="font-size: 1.1rem; letter-spacing: 2px; text-align: center;" required autofocus>
-          <div style="font-size: 0.72rem; color: var(--gold-primary); margin-top: 0.4rem; text-align: center;">
-            <i class="fa-solid fa-circle-info"></i> Senha padrão: <strong>1234</strong>
+        <div class="form-group">
+          <label for="loginEmail" class="form-label">E-mail Cadastrado *</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="seuemail@exemplo.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword" class="form-label">Senha de Acesso *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="loginPassword" class="form-control" placeholder="Digite sua senha..." required autocomplete="current-password">
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('loginPassword', this)" title="Mostrar / Ocultar Senha">
+              <i class="fa-solid fa-eye"></i>
+            </button>
           </div>
         </div>
 
-        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 0.75rem;">
-          <i class="fa-solid fa-unlock-keyhole"></i> Entrar no Painel do Dono
+        <div class="auth-form-links">
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; user-select: none;">
+            <input type="checkbox" id="loginRememberMe" checked>
+            <span>Lembrar meu login</span>
+          </label>
+          <button type="button" onclick="window.app.switchAuthTab('forgot')">Esqueci minha senha</button>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1.25rem; background: var(--gold-gradient); color: #000; font-weight: 800;">
+          <i class="fa-solid fa-unlock-keyhole"></i> Entrar na Conta
+        </button>
+
+        <div style="text-align: center; margin-top: 1rem; font-size: 0.78rem; color: var(--text-muted);">
+          Não tem uma conta ainda? <button type="button" onclick="window.app.switchAuthTab('register')" style="background: none; border: none; color: var(--gold-primary); font-weight: 700; cursor: pointer;">Cadastre-se grátis</button>
+        </div>
+      </form>
+
+      <!-- FORMULÁRIO DE CADASTRO -->
+      <form id="formRegister" onsubmit="event.preventDefault(); window.app.handleRegisterSubmit();" style="display: none;">
+        <div style="text-align: center; margin-bottom: 1.25rem;">
+          <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Criar Nova Conta</h3>
+          <p style="font-size: 0.8rem; color: var(--text-secondary);">Cadastre-se para comprar mais rápido e acompanhar seus pedidos.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="regName" class="form-label">Nome Completo *</label>
+          <input type="text" id="regName" class="form-control" placeholder="Ex: Roberto Carlos Silva" required>
+        </div>
+
+        <div class="form-group">
+          <label for="regEmail" class="form-label">E-mail *</label>
+          <input type="email" id="regEmail" class="form-control" placeholder="seuemail@exemplo.com" required autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label for="regPhone" class="form-label">WhatsApp / Telefone *</label>
+          <input type="tel" id="regPhone" class="form-control" placeholder="(16) 99999-9999" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Tipo de Cadastro *</label>
+          <div class="account-type-grid">
+            <div class="account-type-card active" id="typeCardCustomer" onclick="window.app.selectAccountType('customer')">
+              <i class="fa-solid fa-bag-shopping"></i>
+              <span class="card-type-title">Cliente Varejo</span>
+              <span class="card-type-desc">Compras para você</span>
+            </div>
+            <div class="account-type-card" id="typeCardWholesale" onclick="window.app.selectAccountType('wholesale')">
+              <i class="fa-solid fa-boxes-stacked"></i>
+              <span class="card-type-title">Lojista / Revenda</span>
+              <span class="card-type-desc">Preços no atacado</span>
+            </div>
+          </div>
+          <input type="hidden" id="regRole" value="customer">
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword" class="form-label">Senha (mínimo 6 caracteres) *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="regPassword" class="form-control" placeholder="Crie sua senha segura..." minlength="6" required autocomplete="new-password">
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('regPassword', this)">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regPasswordConfirm" class="form-label">Confirmar Senha *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="regPasswordConfirm" class="form-control" placeholder="Repita a senha..." minlength="6" required autocomplete="new-password">
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('regPasswordConfirm', this)">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1.25rem; background: var(--gold-gradient); color: #000; font-weight: 800;">
+          <i class="fa-solid fa-user-check"></i> Criar Minha Conta & Entrar
+        </button>
+
+        <div style="text-align: center; margin-top: 1rem; font-size: 0.78rem; color: var(--text-muted);">
+          Já possui conta? <button type="button" onclick="window.app.switchAuthTab('login')" style="background: none; border: none; color: var(--gold-primary); font-weight: 700; cursor: pointer;">Faça Login</button>
+        </div>
+      </form>
+
+      <!-- FORMULÁRIO DE RECUPERAÇÃO DE SENHA -->
+      <form id="formForgot" onsubmit="event.preventDefault(); window.app.handleForgotSubmit();" style="display: none;">
+        <div style="text-align: center; margin-bottom: 1.25rem;">
+          <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Recuperar Acesso</h3>
+          <p style="font-size: 0.8rem; color: var(--text-secondary);">Informe o e-mail cadastrado para redefinir sua senha.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="forgotEmail" class="form-label">E-mail Cadastrado *</label>
+          <input type="email" id="forgotEmail" class="form-control" placeholder="seuemail@exemplo.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="forgotNewPassword" class="form-label">Nova Senha *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="forgotNewPassword" class="form-control" placeholder="Nova senha (mínimo 6 caracteres)..." minlength="6" required>
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('forgotNewPassword', this)">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1.25rem;">
+          <i class="fa-solid fa-key"></i> Redefinir Senha
+        </button>
+
+        <div style="text-align: center; margin-top: 1rem; font-size: 0.78rem; color: var(--text-muted);">
+          Lembrou da senha? <button type="button" onclick="window.app.switchAuthTab('login')" style="background: none; border: none; color: var(--gold-primary); font-weight: 700; cursor: pointer;">Voltar ao login</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL DE PERFIL & ENDEREÇO DE ENTREGA
+       ========================================================================== -->
+  <div id="userProfileModalOverlay" class="modal-overlay">
+    <div class="admin-modal-dialog" style="max-width: 600px;">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title">
+          <i class="fa-solid fa-user-gear" style="color: var(--gold-primary);"></i>
+          <span>Meu Perfil & Endereço</span>
+        </div>
+        <button class="btn-modal-close" onclick="window.app.closeUserProfileModal()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="formUserProfile" onsubmit="event.preventDefault(); window.app.saveUserProfile();">
+        <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.25rem; padding: 0.75rem; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+          <div class="user-avatar-circle" id="profileAvatarCircle" style="width: 44px; height: 44px; font-size: 1.1rem;">GF</div>
+          <div>
+            <div id="profileGreetingName" style="font-weight: 800; color: #fff; font-size: 1rem;">Nome do Usuário</div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; margin-top: 2px;">
+              <span id="profileRoleBadge" class="user-role-badge badge-role-customer">Cliente</span>
+              <span id="profileEmailDisplay" style="font-size: 0.75rem; color: var(--text-muted);">email@exemplo.com</span>
+            </div>
+          </div>
+        </div>
+
+        <h4 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; color: var(--gold-primary); margin-bottom: 0.75rem;">
+          <i class="fa-solid fa-id-card"></i> Dados Pessoais
+        </h4>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="profileName" class="form-label">Nome Completo *</label>
+            <input type="text" id="profileName" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="profilePhone" class="form-label">WhatsApp / Telefone *</label>
+            <input type="tel" id="profilePhone" class="form-control" required>
+          </div>
+        </div>
+
+        <h4 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; color: var(--gold-primary); margin: 1.25rem 0 0.75rem 0;">
+          <i class="fa-solid fa-truck-ramp-box"></i> Endereço para Entrega (Agiliza seu Checkout)
+        </h4>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="profileCep" class="form-label">CEP</label>
+            <input type="text" id="profileCep" class="form-control" placeholder="14000-000">
+          </div>
+          <div class="form-group">
+            <label for="profileCityState" class="form-label">Cidade / UF *</label>
+            <input type="text" id="profileCityState" class="form-control" placeholder="Ribeirão Preto / SP" required>
+          </div>
+        </div>
+
+        <div class="admin-form-grid">
+          <div class="form-group">
+            <label for="profileStreet" class="form-label">Rua / Avenida *</label>
+            <input type="text" id="profileStreet" class="form-control" placeholder="Ex: Rua São Paulo" required>
+          </div>
+          <div class="form-group">
+            <label for="profileNumber" class="form-label">Número & Complemento *</label>
+            <input type="text" id="profileNumber" class="form-control" placeholder="Ex: 500, Apto 42" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="profileNeighborhood" class="form-label">Bairro *</label>
+          <input type="text" id="profileNeighborhood" class="form-control" placeholder="Ex: Campos Elíseos" required>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+          <button type="button" class="btn-secondary" onclick="window.app.closeUserProfileModal()">Cancelar</button>
+          <button type="submit" class="btn-primary" style="background: var(--gold-gradient); color: #000; font-weight: 800;">
+            <i class="fa-solid fa-floppy-disk"></i> Salvar Dados do Perfil
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL DE HISTÓRICO DE PEDIDOS
+       ========================================================================== -->
+  <div id="userOrdersModalOverlay" class="modal-overlay">
+    <div class="admin-modal-dialog" style="max-width: 680px;">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title">
+          <i class="fa-solid fa-receipt" style="color: var(--gold-primary);"></i>
+          <span id="ordersModalTitle">Meus Pedidos</span>
+        </div>
+        <button class="btn-modal-close" onclick="window.app.closeUserOrdersModal()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="ordersListContainer" class="orders-list-wrap">
+        <!-- Renderizado dinamicamente via app.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL DE GERENCIAMENTO DE CONTAS E USUÁRIOS (APENAS ADMINISTRADOR)
+       ========================================================================== -->
+  <div id="adminUsersModalOverlay" class="modal-overlay">
+    <div class="admin-users-dialog">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title">
+          <i class="fa-solid fa-users-gear" style="color: var(--gold-primary);"></i>
+          <span>Gerenciador de Contas & Permissões</span>
+        </div>
+        <button class="btn-modal-close" onclick="window.app.closeAdminUsersModal()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+        <div class="search-input-wrap" style="flex: 1; min-width: 240px;">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="adminUserSearchInput" class="search-input" placeholder="Buscar usuário por nome, email ou telefone..." oninput="window.app.filterAdminUsersList()">
+        </div>
+        <div style="font-size: 0.78rem; color: var(--gold-primary); font-weight: 700;">
+          <i class="fa-solid fa-shield-halved"></i> Somente Administradores têm acesso a este painel
+        </div>
+      </div>
+
+      <div id="adminUsersListContainer" class="users-list-grid">
+        <!-- Lista de Usuários renderizada dinamicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL DE ALTERAÇÃO DE SENHA
+       ========================================================================== -->
+  <div id="changePasswordModalOverlay" class="modal-overlay">
+    <div class="auth-modal-dialog" style="max-width: 400px;">
+      <button class="btn-modal-close" onclick="window.app.closeChangePasswordModal()" aria-label="Fechar">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div style="text-align: center; margin-bottom: 1.25rem;">
+        <div style="width: 50px; height: 50px; border-radius: 50%; background: rgba(234, 179, 8, 0.15); border: 1px solid var(--gold-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem auto;">
+          <i class="fa-solid fa-lock" style="font-size: 1.3rem; color: var(--gold-primary);"></i>
+        </div>
+        <h3 style="font-size: 1.2rem; font-weight: 800; color: #fff; margin-bottom: 0.25rem;">Alterar Senha</h3>
+        <p style="font-size: 0.78rem; color: var(--text-secondary);">Digite sua senha atual e escolha uma nova senha.</p>
+      </div>
+
+      <form id="formChangePassword" onsubmit="event.preventDefault(); window.app.handleChangePasswordSubmit();">
+        <div class="form-group">
+          <label for="currentPassword" class="form-label">Senha Atual *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="currentPassword" class="form-control" placeholder="Sua senha atual..." required>
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('currentPassword', this)">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newPassword" class="form-label">Nova Senha (mínimo 6 dígitos) *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="newPassword" class="form-control" placeholder="Nova senha segura..." minlength="6" required>
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('newPassword', this)">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newPasswordConfirm" class="form-label">Confirmar Nova Senha *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="newPasswordConfirm" class="form-control" placeholder="Repita a nova senha..." minlength="6" required>
+            <button type="button" class="btn-toggle-pw" onclick="window.app.togglePasswordVisibility('newPasswordConfirm', this)">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 1.25rem; background: var(--gold-gradient); color: #000; font-weight: 800;">
+          <i class="fa-solid fa-check"></i> Salvar Nova Senha
         </button>
       </form>
     </div>
