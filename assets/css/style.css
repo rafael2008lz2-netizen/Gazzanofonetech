@@ -62,17 +62,28 @@ html {
   color: var(--text-primary);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  touch-action: pan-x pan-y;
 }
 
 body {
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg-dark);
   background-image: 
     radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.05), transparent 45%),
     radial-gradient(circle at 10% 30%, rgba(37, 211, 102, 0.02), transparent 30%);
   background-attachment: fixed;
   color: var(--text-primary);
-  overflow-x: hidden;
+  overflow-x: clip;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
   padding-bottom: 70px; /* Espaço para barra inferior mobile */
 }
 
@@ -99,13 +110,15 @@ img {
 a {
   color: inherit;
   text-decoration: none;
+  touch-action: manipulation;
 }
 
-button, input, select, textarea {
+button, input, select, textarea, label {
   font-family: inherit;
   color: inherit;
   outline: none;
   border: none;
+  touch-action: manipulation;
 }
 
 /* ==========================================================================
@@ -123,7 +136,7 @@ button, input, select, textarea {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
 }
 
 .ticker-items {
@@ -147,12 +160,20 @@ button, input, select, textarea {
   color: #fff;
 }
 
+.ticker-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
 .ticker-contact {
   color: var(--whatsapp-green);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -161,7 +182,7 @@ button, input, select, textarea {
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 210;
   background: rgba(10, 13, 20, 0.94);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -172,15 +193,17 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1rem;
   padding: 0.75rem 0;
+  min-width: 0;
 }
 
 .brand-wrapper {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  flex-shrink: 0;
+  gap: 0.65rem;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .brand-logo-img {
@@ -188,11 +211,13 @@ button, input, select, textarea {
   height: 44px;
   border-radius: var(--radius-full);
   border: 1.5px solid rgba(212, 175, 55, 0.4);
+  flex-shrink: 0;
 }
 
 .brand-text-col {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .brand-title {
@@ -202,6 +227,9 @@ button, input, select, textarea {
   letter-spacing: 0.04em;
   color: #fff;
   line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-title span {
@@ -213,11 +241,15 @@ button, input, select, textarea {
   color: var(--text-secondary);
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Search Box */
 .header-search {
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
   max-width: 360px;
   position: relative;
 }
@@ -230,6 +262,7 @@ button, input, select, textarea {
   border-radius: var(--radius-full);
   padding: 0.45rem 0.85rem;
   transition: var(--transition-fast);
+  min-width: 0;
 }
 
 .search-input-wrap:focus-within {
@@ -241,10 +274,12 @@ button, input, select, textarea {
   color: var(--text-muted);
   margin-right: 0.5rem;
   font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
 .search-input {
   width: 100%;
+  min-width: 0;
   background: transparent;
   font-size: 0.825rem;
   color: var(--text-primary);
@@ -311,7 +346,8 @@ button, input, select, textarea {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  flex-shrink: 0;
 }
 
 .mode-pill-toggle {
@@ -322,6 +358,7 @@ button, input, select, textarea {
   border-radius: var(--radius-full);
   padding: 2px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .mode-pill-option {
@@ -331,6 +368,7 @@ button, input, select, textarea {
   border-radius: var(--radius-full);
   color: var(--text-secondary);
   transition: var(--transition-fast);
+  white-space: nowrap;
 }
 
 .mode-pill-option.active {
@@ -343,16 +381,18 @@ button, input, select, textarea {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   color: #fff;
-  padding: 0.45rem 0.85rem;
+  padding: 0.45rem 0.75rem;
   border-radius: var(--radius-full);
   cursor: pointer;
   font-size: 0.825rem;
   font-weight: 600;
   transition: var(--transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-header-cart:hover {
@@ -376,9 +416,11 @@ button, input, select, textarea {
   color: #052e16;
   font-weight: 700;
   font-size: 0.8rem;
-  padding: 0.45rem 0.95rem;
+  padding: 0.45rem 0.9rem;
   border-radius: var(--radius-full);
   transition: var(--transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-whatsapp-direct:hover {
@@ -1207,6 +1249,8 @@ button, input, select, textarea {
   bottom: 0;
   left: 0;
   right: 0;
+  width: 100%;
+  max-width: 100%;
   height: 60px;
   background: rgba(12, 16, 24, 0.96);
   backdrop-filter: blur(14px);
@@ -1215,11 +1259,13 @@ button, input, select, textarea {
   z-index: 190;
   align-items: center;
   justify-content: space-around;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.5);
 }
 
 .mobile-nav-btn {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1231,7 +1277,8 @@ button, input, select, textarea {
   cursor: pointer;
   position: relative;
   background: transparent;
-  padding: 4px 8px;
+  padding: 4px 2px;
+  white-space: nowrap;
 }
 
 .mobile-nav-btn i {
@@ -1248,8 +1295,8 @@ button, input, select, textarea {
 
 .mobile-cart-badge {
   position: absolute;
-  top: 0;
-  right: 10px;
+  top: 1px;
+  right: calc(50% - 17px);
   background: var(--whatsapp-green);
   color: #052e16;
   font-size: 0.65rem;
@@ -1286,6 +1333,8 @@ button, input, select, textarea {
   top: 0;
   right: 0;
   bottom: 0;
+  height: 100vh;
+  height: 100dvh;
   width: 100%;
   max-width: 380px;
   background: var(--bg-card);
@@ -1449,6 +1498,7 @@ button, input, select, textarea {
 
 .coupon-input {
   flex: 1;
+  min-width: 0;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -1464,6 +1514,7 @@ button, input, select, textarea {
   padding: 0.4rem 0.75rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .cart-summary-line {
@@ -1512,6 +1563,7 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
+  overflow: hidden;
 }
 
 .product-modal-dialog {
@@ -1521,10 +1573,12 @@ button, input, select, textarea {
   width: 100%;
   max-width: 820px;
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
+  overflow-x: hidden;
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .btn-modal-close {
@@ -1532,11 +1586,11 @@ button, input, select, textarea {
   top: 1rem;
   right: 1rem;
   z-index: 30;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--border-subtle);
+  background: rgba(15, 20, 31, 0.85);
+  border: 1px solid var(--border-medium);
   color: #fff;
   display: flex;
   align-items: center;
@@ -1558,6 +1612,8 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .modal-main-img-box {
@@ -1591,7 +1647,7 @@ button, input, select, textarea {
 .btn-zoom-img {
   position: absolute;
   top: 10px;
-  right: 10px;
+  left: 10px;
   width: 34px;
   height: 34px;
   border-radius: var(--radius-full);
@@ -1634,6 +1690,7 @@ button, input, select, textarea {
   gap: 0.6rem;
   overflow-x: auto;
   padding-bottom: 4px;
+  max-width: 100%;
 }
 
 .modal-thumb-row::-webkit-scrollbar {
@@ -1674,6 +1731,8 @@ button, input, select, textarea {
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .modal-title {
@@ -1682,6 +1741,7 @@ button, input, select, textarea {
   color: #fff;
   line-height: 1.25;
   margin-bottom: 0.4rem;
+  word-break: break-word;
 }
 
 .modal-sub {
@@ -1700,6 +1760,7 @@ button, input, select, textarea {
 
 .modal-variant-options {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin-bottom: 1rem;
 }
@@ -1722,7 +1783,7 @@ button, input, select, textarea {
 
 .modal-actions-row {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 0.6rem;
   margin-top: auto;
   padding-top: 1rem;
@@ -1745,6 +1806,7 @@ button, input, select, textarea {
 
 .calc-input {
   flex: 1;
+  min-width: 0;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -1760,6 +1822,7 @@ button, input, select, textarea {
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .calc-result-list {
@@ -1773,6 +1836,7 @@ button, input, select, textarea {
 .calc-result-item {
   display: flex;
   justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.25rem 0.45rem;
   background: var(--bg-card);
   border-radius: var(--radius-sm);
@@ -1786,13 +1850,16 @@ button, input, select, textarea {
   width: 100%;
   max-width: 440px;
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 1.5rem;
   position: relative;
 }
 
 .form-group {
   margin-bottom: 0.85rem;
+  min-width: 0;
 }
 
 .form-label {
@@ -1806,6 +1873,7 @@ button, input, select, textarea {
 
 .form-control {
   width: 100%;
+  min-width: 0;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -1816,7 +1884,7 @@ button, input, select, textarea {
 
 .form-row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.6rem;
 }
 
@@ -1877,6 +1945,7 @@ button, input, select, textarea {
   flex-direction: column;
   gap: 0.5rem;
   pointer-events: none;
+  max-width: calc(100vw - 2rem);
 }
 
 .toast {
@@ -1889,7 +1958,8 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  min-width: 260px;
+  min-width: 240px;
+  max-width: 100%;
   transform: translateX(120%);
   transition: transform 0.25s ease;
 }
@@ -1995,91 +2065,38 @@ button, input, select, textarea {
 /* ==========================================================================
    VERSÃO DE CELULAR DEDICADA & RESPONSIVIDADE (MOBILE EXPERT)
    ========================================================================== */
-@media (max-width: 820px) {
-  .hero-card-banner {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-    padding: 1.5rem;
-  }
-  .products-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
-  }
-  .trust-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-  }
-  .wholesale-box {
-    grid-template-columns: 1fr;
-  }
-  .testimonials-grid {
-    grid-template-columns: 1fr;
-  }
-  .footer-grid {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-  .product-modal-dialog {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  /* Safe Area e compensação para barra de navegação inferior fixa */
+@media (max-width: 920px) {
+  /* Evita bugs de repaint/tiling do background fixo no Safari/Chrome mobile */
   body {
-    padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px)) !important;
+    background-attachment: scroll;
   }
 
-  /* Celular: Oculta elementos redundantes do topo */
-  .top-ticker {
-    font-size: 0.7rem;
-    padding: 0.35rem 0;
-  }
-  .ticker-items span:not(:first-child) {
-    display: none; /* Deixa apenas a oferta principal no ticker do celular */
-  }
-
-  .site-header {
-    padding: 0;
-  }
-  .header-main {
-    padding: 0.5rem 0;
-    gap: 0.5rem;
-  }
-  .brand-logo-img {
-    width: 38px;
-    height: 38px;
-  }
-  .brand-title {
-    font-size: 0.95rem;
-  }
-  .brand-tagline {
-    font-size: 0.6rem;
+  /* Impede auto-zoom de teclado ao tocar em campos de texto no iOS/Android */
+  input,
+  select,
+  textarea,
+  .search-input,
+  .form-control,
+  .coupon-input,
+  .calc-input,
+  .sort-select {
+    font-size: 16px !important;
   }
 
-  /* Oculta o search do desktop e mostra search mobile integrado */
+  /* Evita barra apertada em tablets/telas médias: move busca e subnav para barra mobile */
   .header-search {
     display: none;
   }
   .mode-pill-toggle {
-    display: none; /* No celular colocamos direto na barra de filtros */
+    display: none;
   }
-  .btn-whatsapp-direct span {
-    display: none; /* Apenas ícone do zap no topo mobile */
-  }
-  .btn-whatsapp-direct {
-    padding: 0.45rem;
-    border-radius: var(--radius-full);
-  }
-
   .header-subnav {
-    display: none; /* Subnav simplificada */
+    display: none;
   }
 
-  /* Search Mobile Abaixo do Header com Botão Limpar */
   .mobile-search-bar {
     display: block !important;
-    padding: 0.5rem 0;
+    padding: 0.45rem 0;
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border-subtle);
   }
@@ -2098,82 +2115,6 @@ button, input, select, textarea {
     right: 0.65rem;
   }
 
-  /* Hero no Celular: Super Compacto e Direto */
-  .hero-section {
-    padding: 1rem 0;
-  }
-  .hero-card-banner {
-    padding: 1.15rem;
-    border-radius: var(--radius-md);
-  }
-  .hero-title {
-    font-size: 1.35rem;
-  }
-  .hero-description {
-    font-size: 0.8rem;
-    margin-bottom: 1rem;
-  }
-  .hero-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.5rem;
-  }
-  .btn-primary, .btn-secondary {
-    width: 100%;
-    padding: 0.65rem 1rem;
-  }
-  .hero-visual-card {
-    display: none; /* Foco imediato nos produtos */
-  }
-  .hero-stats-row {
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .hero-stat-value {
-    font-size: 1rem;
-  }
-
-  /* Flash Deals no Celular */
-  .deals-banner-card {
-    padding: 1.15rem;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .deals-title {
-    font-size: 1.15rem;
-  }
-
-  /* Barra de Filtros e Categorias Deslizável Horizontalmente (Touch First) */
-  .filter-bar {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 0.65rem 0.75rem;
-    gap: 0.5rem;
-  }
-
-  .category-pills {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 4px;
-    gap: 0.45rem !important;
-    width: 100%;
-  }
-
-  .category-pills::-webkit-scrollbar {
-    display: none;
-  }
-
-  .cat-pill {
-    flex-shrink: 0;
-    white-space: nowrap !important;
-    font-size: 0.76rem !important;
-    padding: 0.35rem 0.75rem !important;
-  }
-
-  /* Ações de Filtro Mobile: Toggle Atacado/Varejo */
   .mobile-filter-actions {
     display: flex !important;
     align-items: center;
@@ -2205,13 +2146,240 @@ button, input, select, textarea {
     color: var(--gold-primary);
   }
 
-  /* Grid de Produtos: 2 Colunas Nativas no Celular (Shopee/Mercado Livre UX) */
+  .hero-card-banner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1.5rem;
+  }
+  .hero-card-banner > * {
+    min-width: 0;
+  }
   .products-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 0.65rem !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .trust-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .wholesale-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wholesale-box > * {
+    min-width: 0;
+  }
+  .testimonials-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .footer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .product-modal-dialog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .mobile-bottom-nav {
+    display: flex !important;
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .mobile-nav-btn {
+    font-size: 0.62rem;
+    gap: 2px;
+  }
+
+  .mobile-nav-btn i {
+    font-size: 1.1rem;
+  }
+
+  .floating-zap-widget {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 0.75rem;
+  }
+
+  .hide-mobile-xs {
+    display: none !important;
+  }
+
+  /* Celular: Ticker compacto em largura 100% sem estourar */
+  .top-ticker {
+    font-size: 0.68rem;
+    padding: 0.35rem 0;
+  }
+  .ticker-content {
+    gap: 0.25rem 0.5rem;
+  }
+  .ticker-items {
+    gap: 0.5rem;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .ticker-items span:not(:first-child) {
+    display: none;
+  }
+  .ticker-right {
+    gap: 0.4rem;
+    margin-left: auto;
+  }
+  .db-status-badge {
+    padding: 2px 7px;
+    font-size: 0.65rem;
+    gap: 4px;
+  }
+  .ticker-contact {
+    font-size: 0.68rem;
+    gap: 0.25rem;
+  }
+
+  /* Cabeçalho Mobile limpo, alinhado e sem cortes laterais */
+  .site-header {
+    padding: 0;
+  }
+  .header-main {
+    padding: 0.45rem 0;
+    gap: 0.4rem;
+  }
+  .brand-wrapper {
+    gap: 0.45rem;
+  }
+  .brand-logo-img {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-title {
+    font-size: 0.88rem;
+  }
+  .brand-tagline {
+    font-size: 0.56rem;
+  }
+  .header-actions {
+    gap: 0.35rem;
+  }
+  .btn-whatsapp-direct {
+    display: none; /* Disponível na barra fixa inferior, ticker e hero */
+  }
+  .btn-header-cart {
+    padding: 0.38rem 0.55rem;
+    font-size: 0.75rem;
+    gap: 0.3rem;
+  }
+  .cart-badge {
+    font-size: 0.65rem;
+    padding: 0.08rem 0.38rem;
+  }
+
+  /* Hero no Celular: Super Compacto e Direto */
+  .hero-section {
+    padding: 0.85rem 0;
+  }
+  .hero-card-banner {
+    padding: 1.05rem;
+    border-radius: var(--radius-md);
+    gap: 1rem;
+  }
+  .hero-title {
+    font-size: 1.3rem;
+  }
+  .hero-description {
+    font-size: 0.8rem;
+    margin-bottom: 1rem;
+  }
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .btn-primary, .btn-secondary {
+    width: 100%;
+    padding: 0.65rem 1rem;
+  }
+  .hero-visual-card {
+    display: none;
+  }
+  .hero-stats-row {
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .hero-stat-value {
+    font-size: 1rem;
+  }
+
+  /* Trust bar compacto */
+  .trust-bar {
+    padding: 0.85rem 0;
+    margin-bottom: 1.25rem;
+  }
+
+  /* Flash Deals no Celular */
+  .flash-deals-section {
+    margin-bottom: 1.5rem;
+  }
+  .deals-banner-card {
+    padding: 1.05rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.85rem;
+  }
+  .deals-title {
+    font-size: 1.15rem;
+  }
+  .countdown-box {
+    justify-content: flex-start;
+  }
+
+  /* Barra de Filtros e Categorias Deslizável Horizontalmente */
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.65rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .category-pills {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    gap: 0.45rem !important;
+    width: 100%;
+  }
+
+  .category-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cat-pill {
+    flex-shrink: 0;
+    white-space: nowrap !important;
+    font-size: 0.76rem !important;
+    padding: 0.35rem 0.75rem !important;
+  }
+
+  /* Grid de Produtos: 2 Colunas travadas sem estourar */
+  .products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
   }
 
   .product-card {
+    min-width: 0;
+    overflow: hidden;
     border-radius: var(--radius-sm) !important;
   }
 
@@ -2222,16 +2390,21 @@ button, input, select, textarea {
   .card-badge {
     top: 0.4rem !important;
     left: 0.4rem !important;
-    font-size: 0.58rem !important;
+    font-size: 0.56rem !important;
     padding: 0.15rem 0.4rem !important;
+    max-width: calc(100% - 0.8rem);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .card-quick-actions {
-    display: none !important; /* Toque no card abre os detalhes */
+    display: none !important;
   }
 
   .card-body {
     padding: 0.55rem 0.5rem 0.65rem !important;
+    min-width: 0;
   }
 
   .card-product-title {
@@ -2246,12 +2419,13 @@ button, input, select, textarea {
   }
 
   .card-sku {
-    display: none !important; /* Economiza espaço vertical */
+    display: none !important;
   }
 
   .card-swatches {
     margin-bottom: 0.4rem !important;
     gap: 0.25rem !important;
+    flex-wrap: wrap;
   }
 
   .swatch-dot {
@@ -2268,6 +2442,7 @@ button, input, select, textarea {
   .old-price-row {
     font-size: 0.65rem !important;
     gap: 0.3rem !important;
+    flex-wrap: wrap;
   }
 
   .current-price {
@@ -2278,34 +2453,52 @@ button, input, select, textarea {
   .pix-note {
     font-size: 0.65rem !important;
     gap: 0.2rem !important;
+    flex-wrap: wrap;
   }
 
   .wholesale-indicator {
     font-size: 0.6rem !important;
     padding: 0.15rem 0.35rem !important;
+    word-break: break-word;
   }
 
   .card-btn-grid {
-    grid-template-columns: 1fr 34px !important;
+    grid-template-columns: minmax(0, 1fr) 34px !important;
     gap: 0.3rem !important;
   }
 
   .btn-card-zap {
-    padding: 0.45rem 0.4rem !important;
-    font-size: 0.72rem !important;
+    min-width: 0;
+    padding: 0.42rem 0.3rem !important;
+    font-size: 0.7rem !important;
+    line-height: 1.15;
     border-radius: var(--radius-sm);
   }
 
   .btn-card-cart {
-    padding: 0.45rem !important;
+    padding: 0.42rem !important;
     width: 34px !important;
     border-radius: var(--radius-sm);
+  }
+
+  /* Wholesale Box */
+  .wholesale-box {
+    padding: 1.2rem;
+    gap: 1.25rem;
+  }
+  .wholesale-title {
+    font-size: 1.25rem;
+  }
+  .wholesale-benefits {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Cart Drawer 100% no Celular */
   .cart-drawer {
     width: 100% !important;
     max-width: 100% !important;
+    height: 100vh !important;
+    height: 100dvh !important;
     border-left: none !important;
   }
 
@@ -2313,21 +2506,39 @@ button, input, select, textarea {
     padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* Modais em Formato Bottom-Sheet Moderno no Celular */
+  /* Modais em Formato Bottom-Sheet Moderno no Celular (SEM estourar lados/topo) */
   .modal-overlay {
     align-items: flex-end !important;
     padding: 0 !important;
+    overflow: hidden !important;
   }
 
-  .product-modal-dialog, .checkout-modal-dialog {
+  .product-modal-dialog,
+  .checkout-modal-dialog {
     width: 100% !important;
     max-width: 100% !important;
-    max-height: 90vh !important;
-    border-bottom-left-radius: 0 !important;
-    border-bottom-right-radius: 0 !important;
+    min-width: 0 !important;
+    max-height: 92vh !important;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
     border-radius: 20px 20px 0 0 !important;
+    border-left: none !important;
+    border-right: none !important;
     border-bottom: none !important;
-    padding-top: 0.6rem !important;
+    margin: 0 !important;
+  }
+
+  .product-modal-dialog {
+    padding: 0.6rem 0 0 0 !important;
+  }
+
+  .checkout-modal-dialog {
+    padding: 1rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px)) 1rem !important;
+  }
+
+  .form-row-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .mobile-sheet-handle {
@@ -2340,19 +2551,19 @@ button, input, select, textarea {
   }
 
   .modal-gallery-col {
-    padding: 0.75rem 1rem !important;
+    padding: 0.5rem 1rem 0.75rem !important;
   }
 
   .modal-main-img-box {
-    height: 290px !important;
+    height: 230px !important;
   }
 
   .modal-info-col {
-    padding: 1rem !important;
+    padding: 0.75rem 1rem 0 1rem !important;
   }
 
   .modal-title {
-    font-size: 1.1rem !important;
+    font-size: 1.08rem !important;
   }
 
   .modal-actions-row {
@@ -2361,30 +2572,54 @@ button, input, select, textarea {
     background: var(--bg-card);
     padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px)) 0;
     border-top: 1px solid var(--border-subtle);
-    grid-template-columns: 1fr 1fr !important;
-    gap: 0.5rem !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 0.45rem !important;
     margin-top: 0.75rem;
+    z-index: 15;
   }
 
-  /* Mostra a Barra de Navegação Inferior no Celular */
-  .mobile-bottom-nav {
-    display: flex !important;
-    height: calc(58px + env(safe-area-inset-bottom, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+  .modal-actions-row .btn-primary,
+  .modal-actions-row .btn-secondary {
+    width: 100%;
+    padding: 0.55rem 0.45rem !important;
+    font-size: 0.76rem !important;
+    min-height: 44px;
+    line-height: 1.2;
+    text-align: center;
   }
 
-  .mobile-nav-btn {
-    font-size: 0.62rem;
-    gap: 2px;
+  /* Toasts centralizados no topo mobile sem sair da tela */
+  .toast-container {
+    top: 0.65rem;
+    right: 0.65rem;
+    left: 0.65rem;
+    max-width: none;
   }
 
-  .mobile-nav-btn i {
-    font-size: 1.1rem;
+  .toast {
+    width: 100%;
+    min-width: 0;
+    transform: translateY(-150%);
   }
 
-  /* Oculta botão flutuante para não conflitar com barra inferior */
-  .floating-zap-widget {
-    display: none !important;
+  .toast.show {
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 375px) {
+  .brand-tagline {
+    display: none;
+  }
+  .brand-title {
+    font-size: 0.82rem;
+  }
+  .btn-card-zap {
+    font-size: 0.65rem !important;
+    padding: 0.4rem 0.25rem !important;
+  }
+  .modal-actions-row {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 
@@ -2466,7 +2701,7 @@ button, input, select, textarea {
   gap: 1rem;
   position: sticky;
   top: 0;
-  z-index: 9999;
+  z-index: 110;
   box-shadow: 0 4px 25px rgba(0, 0, 0, 0.7);
   font-size: 0.85rem;
 }
@@ -3030,7 +3265,11 @@ button, input, select, textarea {
   border-radius: var(--radius-lg);
   width: 95%;
   max-width: 460px;
-  padding: 2rem;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1.75rem 2rem;
   position: relative;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.95), 0 0 35px rgba(234, 179, 8, 0.15);
   color: var(--text-primary);
@@ -3044,7 +3283,8 @@ button, input, select, textarea {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-full);
   padding: 4px;
-  margin-bottom: 1.5rem;
+  margin-top: 2.35rem;
+  margin-bottom: 1.25rem;
 }
 
 .auth-tab-btn {
@@ -3431,4 +3671,198 @@ button, input, select, textarea {
   font-family: var(--font-mono);
   word-break: break-all;
 }
+
+/* ==========================================================================
+   OVERRIDES FINAIS MOBILE (ADMIN BAR, CONTA, AUTH, LIGHTBOX & DATABASE)
+   ========================================================================== */
+@media (max-width: 820px) {
+  .admin-top-bar {
+    position: relative;
+    padding: 0.5rem 0.75rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    font-size: 0.78rem;
+  }
+
+  .admin-bar-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    gap: 0.4rem;
+    width: 100%;
+  }
+
+  .admin-bar-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .btn-admin-nav {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 0.36rem 0.7rem;
+    font-size: 0.72rem;
+  }
+
+  .admin-modal-dialog,
+  .admin-users-dialog {
+    max-height: 90dvh;
+    overflow-x: hidden;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Evita containing block de fixed pelo backdrop-filter no mobile */
+  .site-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(10, 13, 20, 0.98);
+  }
+
+  /* Menu de conta vira popover flutuante acima da barra inferior mobile */
+  .account-dropdown-menu {
+    position: fixed;
+    top: auto;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    left: 0.75rem;
+    right: 0.75rem;
+    min-width: 0;
+    width: auto;
+    max-height: 72dvh;
+    overflow-y: auto;
+    background: #0d111a;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.95), 0 0 0 100vmax rgba(0, 0, 0, 0.65);
+    z-index: 1050;
+  }
+}
+
+@media (max-width: 640px) {
+  .btn-account-nav {
+    padding: 0.34rem 0.52rem;
+    font-size: 0.72rem;
+    gap: 0.28rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .user-avatar-circle {
+    width: 20px;
+    height: 20px;
+    font-size: 0.62rem;
+    flex-shrink: 0;
+  }
+
+  .user-nav-label {
+    max-width: 58px;
+  }
+
+  .auth-modal-dialog,
+  .admin-modal-dialog,
+  .admin-users-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    max-height: 92vh !important;
+    max-height: 92dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    padding: 1.15rem 1rem calc(1.35rem + env(safe-area-inset-bottom, 0px)) 1rem !important;
+    margin: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .admin-form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .admin-modal-header {
+    padding-right: 2.5rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .admin-modal-title {
+    font-size: 1.05rem;
+    min-width: 0;
+  }
+
+  .user-item-card {
+    padding: 0.85rem;
+  }
+
+  .user-item-info,
+  .user-item-details {
+    min-width: 0;
+    max-width: 100%;
+    word-break: break-word;
+  }
+
+  .db-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  /* Barra de administração dentro dos cards em 2 colunas */
+  .card-admin-bar {
+    flex-wrap: wrap;
+    padding: 0.35rem;
+    gap: 0.35rem;
+  }
+
+  .btn-card-edit {
+    flex: 1;
+    justify-content: center;
+    font-size: 0.68rem;
+    padding: 0.35rem 0.4rem;
+    min-width: 0;
+  }
+
+  /* Lightbox seguro em telas pequenas */
+  .lightbox-overlay {
+    padding: 0.5rem;
+  }
+
+  .lightbox-content {
+    max-width: 98vw;
+    max-height: 94dvh;
+  }
+
+  .lightbox-img {
+    max-height: 88dvh;
+  }
+
+  .lightbox-close {
+    top: 10px;
+    right: 10px;
+    background: rgba(10, 14, 23, 0.85);
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+}
+
+@media (max-width: 400px) {
+  .brand-logo-img {
+    width: 30px;
+    height: 30px;
+  }
+  .brand-title {
+    font-size: 0.78rem;
+    letter-spacing: 0.01em;
+  }
+  .brand-tagline {
+    font-size: 0.52rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .account-type-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
 

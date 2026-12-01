@@ -119,7 +119,7 @@ function serveStaticFile(req, res, filePath) {
     res.writeHead(200, {
       'Content-Type': mimeType,
       'Content-Length': stats.size,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400'
+      'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache' : 'public, max-age=86400'
     });
 
     const stream = fs.createReadStream(safePath);

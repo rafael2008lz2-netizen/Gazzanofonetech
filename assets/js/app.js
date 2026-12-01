@@ -408,9 +408,9 @@
     `).join('');
 
     const specsRows = Object.entries(product.specs).map(([label, val]) => `
-      <div style="display: flex; justify-content: space-between; padding: 0.45rem 0; border-bottom: 1px solid var(--border-subtle); font-size: 0.8rem;">
-        <strong style="color: var(--text-secondary);">${label}:</strong>
-        <span style="color: #fff; text-align: right; max-width: 60%;">${val}</span>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border-subtle); font-size: 0.8rem;">
+        <strong style="color: var(--text-secondary); flex-shrink: 0;">${label}:</strong>
+        <span style="color: #fff; text-align: right; word-break: break-word; min-width: 0;">${val}</span>
       </div>
     `).join('');
 
@@ -1199,6 +1199,7 @@
         closeAdminUsersModal();
         closeChangePasswordModal();
         closeAdminProductModal();
+        closeAdminDatabaseModal();
         closeProductModal();
         closeCartDrawer();
         closeCheckoutModal();
@@ -1207,11 +1208,12 @@
       }
     });
 
-    // Fechar dropdown de conta ao clicar fora
+    // Fechar dropdown de conta ao clicar fora (sem fechar ao clicar no botão da barra inferior mobile ou rodapé)
     document.addEventListener('click', (e) => {
       const wrapper = document.getElementById('accountMenuWrapper');
       const dd = document.getElementById('accountDropdownMenu');
-      if (dd && dd.classList.contains('open') && wrapper && !wrapper.contains(e.target)) {
+      const clickedBottomBtn = e.target.closest('#btnMobileNavAccount') || e.target.closest('.footer-admin-link');
+      if (dd && dd.classList.contains('open') && wrapper && !wrapper.contains(e.target) && !clickedBottomBtn) {
         dd.classList.remove('open');
       }
     });
@@ -1223,7 +1225,8 @@
       'userOrdersModalOverlay',
       'adminUsersModalOverlay',
       'changePasswordModalOverlay',
-      'adminProductModalOverlay'
+      'adminProductModalOverlay',
+      'adminDatabaseModalOverlay'
     ].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
@@ -1444,7 +1447,7 @@
 
     if (!state.currentUser) {
       triggerBtn.className = 'btn-account-nav';
-      triggerBtn.innerHTML = '<i class="fa-solid fa-user"></i> <span>Entrar / Conta</span>';
+      triggerBtn.innerHTML = '<i class="fa-solid fa-user"></i> <span>Entrar<span class="hide-mobile-xs"> / Conta</span></span>';
       if (mobileIcon) {
         mobileIcon.className = 'fa-solid fa-user';
         mobileIcon.style.color = '';
@@ -1468,7 +1471,7 @@
       triggerBtn.className = 'btn-account-nav logged-in admin-role';
       triggerBtn.innerHTML = `
         <span class="user-avatar-circle"><i class="fa-solid fa-crown" style="font-size: 0.65rem;"></i></span>
-        <span class="user-nav-label">Admin: ${firstName}</span>
+        <span class="user-nav-label"><span class="hide-mobile-xs">Admin: </span>${firstName}</span>
         <i class="fa-solid fa-chevron-down" style="font-size: 0.68rem; opacity: 0.7;"></i>
       `;
       if (mobileIcon) {
@@ -1517,7 +1520,7 @@
       triggerBtn.className = 'btn-account-nav logged-in wholesale-role';
       triggerBtn.innerHTML = `
         <span class="user-avatar-circle" style="background: #3b82f6; color: #fff;">${initials}</span>
-        <span class="user-nav-label">Lojista: ${firstName}</span>
+        <span class="user-nav-label"><span class="hide-mobile-xs">Lojista: </span>${firstName}</span>
         <i class="fa-solid fa-chevron-down" style="font-size: 0.68rem; opacity: 0.7;"></i>
       `;
       if (mobileIcon) {
@@ -1550,7 +1553,7 @@
       triggerBtn.className = 'btn-account-nav logged-in';
       triggerBtn.innerHTML = `
         <span class="user-avatar-circle">${initials}</span>
-        <span class="user-nav-label">Olá, ${firstName}</span>
+        <span class="user-nav-label"><span class="hide-mobile-xs">Olá, </span>${firstName}</span>
         <i class="fa-solid fa-chevron-down" style="font-size: 0.68rem; opacity: 0.7;"></i>
       `;
       if (mobileIcon) {
